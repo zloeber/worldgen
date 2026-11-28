@@ -11,7 +11,6 @@ from worldgen.interop import canonical_to_jsonld, jsonld_to_canonical
 from worldgen.proposals import generate_domain_proposals
 from worldgen.world import init_world
 
-
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
@@ -93,16 +92,10 @@ def test_conflicting_assertions_and_provenance(tmp_path: Path) -> None:
         source_path=FIXTURES / "chatgpt_export",
         origin="fixture://chatgpt",
     )
-    assertions = [
-        json.loads(path.read_text(encoding="utf-8"))
-        for path in (world_path / "assertions").glob("*.json")
-    ]
+    assertions = [json.loads(path.read_text(encoding="utf-8")) for path in (world_path / "assertions").glob("*.json")]
     conflicting = [a for a in assertions if a["status"] == "conflicting"]
     assert conflicting
-    evidence = [
-        json.loads(path.read_text(encoding="utf-8"))
-        for path in (world_path / "evidence").glob("*.json")
-    ]
+    evidence = [json.loads(path.read_text(encoding="utf-8")) for path in (world_path / "evidence").glob("*.json")]
     assert evidence
     assert evidence[0]["source_reference"]
 

@@ -1,0 +1,84 @@
+# Worldgen Development History
+
+## 2026-11-01 — Milestone 1 baseline established
+
+- Implemented local-first world package initialization and canonical record scaffold.
+- Implemented source ingestion pipeline with deterministic IDs, content-hash idempotence, and provenance-linked observations/evidence/assertions.
+- Implemented contract/schema validation, referential-integrity checks, and derived SQLite indexing.
+- Implemented first organizational proposal generation methods and corresponding CLI surfaces.
+
+Primary references:
+- `src/worldgen/world.py`
+- `src/worldgen/ingest.py`
+- `src/worldgen/contracts.py`
+- `src/worldgen/indexer.py`
+- `src/worldgen/proposals.py`
+
+## 2026-11-01 — World development recipes became first-class
+
+- Added filesystem-native recipe definition and execution record model.
+- Added recipe composition, run, and history surfaces.
+- Implemented `seed-foundation`, `ingest-source`, and `discover-domains`.
+- Kept planned recipes explicitly marked as planned rather than implied implemented.
+
+Primary references:
+- `src/worldgen/recipes.py`
+- `src/worldgen/cli.py`
+- `tests/test_recipes.py`
+- `docs/world-development-recipes.md`
+
+## 2026-11-01 — Development context bootstrap added
+
+- Added root `AGENTS.md` and `.pattern/ROUTER.md` to standardize session orientation.
+- Added focused context, continuity, and pattern documents grounded in current implementation.
+- Added `worldgen-development` reusable skill for orientation, evidence-backed updates, and continuity maintenance.
+- Accepted ADR 0002: use skill/workflow for repository maintenance, not a world recipe.
+
+Primary references:
+- `AGENTS.md`
+- `.pattern/`
+- `.agents/skills/worldgen-development/SKILL.md`
+- `docs/development/adr-0002-development-context-scaffold.md`
+
+## 2026-11-23 — Click CLI, uv packaging, and ChatGPT export processing
+
+- Replaced the argparse CLI with Click while keeping the existing command surface.
+- Added a hatchling build backend so `uv sync` and `uv build` install and package the app.
+- Extended ChatGPT ingestion to directories, JSON files, split conversation files, and zip exports, including non-text parts and unix timestamps.
+- Added optional LiteLLM interpretation for a configured model, including a network Ollama server. Deterministic ingest remains the default.
+- Stopped writing null `valid_until` so ingested assertions satisfy the contract.
+
+Primary references:
+- `src/worldgen/cli.py`
+- `src/worldgen/adapters.py`
+- `src/worldgen/models.py`
+- `src/worldgen/ingest.py`
+- `docs/development/adr-0003-click-uv-and-optional-litellm.md`
+
+## 2026-11-28 — CI pipeline and tag-based semantic versions
+
+- Added GitHub Actions for unit tests, ruff, pip-audit, bandit, and `uv build`.
+- Switched packaging to hatch-vcs so the wheel version follows git tags, with a `0.1.0` fallback.
+- Added a semantic-release workflow. `feat`, `fix`, `refactor`, `perf`, and breaking prefixes choose the next tag. Other subjects do not release.
+- Tag pushes build with uv, publish to TestPyPI and PyPI, and attach the distributions to the GitHub release.
+
+Primary references:
+- `.github/workflows/test.yaml`
+- `.github/workflows/semantic-release.yaml`
+- `.github/workflows/release.yaml`
+- `.github/scripts/next-version.sh`
+- `docs/development/adr-0004-ci-and-semantic-release.md`
+
+## 2026-11-28 — SecretZero skills and PAT seed manifest
+
+- Installed the bundled SecretZero skills into `.agents/skills` and `.cursor/skills`.
+- Added `Secretfile.yml` so `pat_token` is stored as the `zloeber/worldgen` Actions secret `PAT_TOKEN`.
+- Left generation manual. No GitHub App credentials are configured, and the GitHub account for this repo is `zloeber`.
+- Seeded `PAT_TOKEN` from a fine-grained PAT for `zloeber/worldgen`. The token value is not in the repository.
+- Pointed the test workflow uv cache at the runner temp directory. A literal `~/.cache/uv` was created inside the checkout and broke `uv build`.
+
+Primary references:
+- `Secretfile.yml`
+- `.agents/skills/secretzero-author/SKILL.md`
+- `.agents/skills/secretzero-agent/SKILL.md`
+- `.github/workflows/semantic-release.yaml`

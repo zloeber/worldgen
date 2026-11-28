@@ -68,3 +68,16 @@ Primary references:
 - `.github/workflows/release.yaml`
 - `.github/scripts/next-version.sh`
 - `docs/development/adr-0004-ci-and-semantic-release.md`
+
+## 2026-11-28 — SecretZero skills and PAT seed manifest
+
+- Installed the bundled SecretZero skills into `.agents/skills` and `.cursor/skills`.
+- Added `Secretfile.yml` so `pat_token` is stored as the `zloeber/worldgen` Actions secret `PAT_TOKEN`.
+- Left generation manual. No GitHub App credentials are configured, and the GitHub account for this repo is `zloeber`.
+- Seeded `PAT_TOKEN` from a fine-grained PAT for `zloeber/worldgen`. The token value is not in the repository.
+
+Primary references:
+- `Secretfile.yml`
+- `.agents/skills/secretzero-author/SKILL.md`
+- `.agents/skills/secretzero-agent/SKILL.md`
+- `.github/workflows/semantic-release.yaml`

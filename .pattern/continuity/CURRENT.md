@@ -11,6 +11,7 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 - Click CLI supports world operations and recipe lifecycle commands.
 - The project builds and installs with uv (`uv sync`, `uv build`) using hatchling. The package version comes from git tags through hatch-vcs.
 - GitHub Actions runs unit tests, ruff, pip-audit, bandit, and `uv build`. Pushes to `main` cut a semver tag from commit-subject prefixes.
+- SecretZero skills are installed under `.agents/skills` and `.cursor/skills`. `Secretfile.yml` declares `pat_token` for the `zloeber/worldgen` Actions secret `PAT_TOKEN`. That secret is seeded with a fine-grained PAT owned by `zloeber`.
 - ChatGPT ingestion accepts a directory, conversation JSON, split conversation files, or a zip export and validates afterwards.
 - Optional LiteLLM interpretation can target an Ollama server. It is off unless a model is configured.
 

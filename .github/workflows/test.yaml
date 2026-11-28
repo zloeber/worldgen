@@ -11,7 +11,9 @@ concurrency:
 env:
   PROJECT_PATH: src/worldgen
   PYTHON_VERSION: "3.12"
-  UV_CACHE_DIR: ~/.cache/uv
+  # Actions does not expand ~ in env values. A literal ~/.cache/uv lands inside
+  # the repo, and uv build then packs that cache into the sdist.
+  UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
 
 permissions:
   contents: read
@@ -37,7 +39,7 @@ jobs:
           enable-cache: false
 
       - name: Ensure uv cache directory exists
-        run: mkdir -p "$HOME/.cache/uv"
+        run: mkdir -p "$UV_CACHE_DIR"
 
       - name: Cache uv
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
@@ -70,7 +72,7 @@ jobs:
           enable-cache: false
 
       - name: Ensure uv cache directory exists
-        run: mkdir -p "$HOME/.cache/uv"
+        run: mkdir -p "$UV_CACHE_DIR"
 
       - name: Cache uv
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
@@ -105,7 +107,7 @@ jobs:
           enable-cache: false
 
       - name: Ensure uv cache directory exists
-        run: mkdir -p "$HOME/.cache/uv"
+        run: mkdir -p "$UV_CACHE_DIR"
 
       - name: Cache uv
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5

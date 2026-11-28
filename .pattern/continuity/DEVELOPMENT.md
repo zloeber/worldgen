@@ -75,6 +75,7 @@ Primary references:
 - Added `Secretfile.yml` so `pat_token` is stored as the `zloeber/worldgen` Actions secret `PAT_TOKEN`.
 - Left generation manual. No GitHub App credentials are configured, and the GitHub account for this repo is `zloeber`.
 - Seeded `PAT_TOKEN` from a fine-grained PAT for `zloeber/worldgen`. The token value is not in the repository.
+- Pointed the test workflow uv cache at the runner temp directory. A literal `~/.cache/uv` was created inside the checkout and broke `uv build`.
 
 Primary references:
 - `Secretfile.yml`

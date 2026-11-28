@@ -1,3 +1,5 @@
+
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
 version: '3'
 
 tasks:
@@ -14,15 +16,11 @@ tasks:
       - mise x -- uv --version
       - mise x -- task --version
 
-  patternmap:
-    desc: Optional local pattern mapping using patternmaker
-    cmds:
-      - mise x -- patternmaker --help
-
   check:
     desc: Validate core project files and config load
     cmds:
-      - python - <<'PY'
+      - |
+        python - <<'PY'
         import pathlib, tomllib
 
         assert pathlib.Path('.mise.toml').exists()
@@ -56,3 +54,23 @@ tasks:
     desc: Run the test suite in the uv environment
     cmds:
       - uv run pytest
+
+  lint:
+    desc: Run ruff lint and format checks
+    cmds:
+      - uv run ruff check src/worldgen tests
+      - uv run ruff format --check src/worldgen tests
+
+  security:
+    desc: Run dependency and source security scans
+    cmds:
+      - uv run pip-audit
+      - uv run bandit -r src/worldgen -ll -c pyproject.toml
+
+  ci:
+    desc: Run the same checks as the GitHub Actions test workflow
+    cmds:
+      - task: test
+      - task: lint
+      - task: security
+      - task: build

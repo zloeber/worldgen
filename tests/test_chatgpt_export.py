@@ -129,10 +129,7 @@ def test_zip_and_direct_json_exports_ingest_into_a_valid_world(tmp_path: Path) -
         errors = validate_world(world_path)
         assert errors == []
         assert rebuild_index(world_path).exists()
-        stored = [
-            json.loads(path.read_text(encoding="utf-8"))
-            for path in (world_path / "observations").glob("*.json")
-        ]
+        stored = [json.loads(path.read_text(encoding="utf-8")) for path in (world_path / "observations").glob("*.json")]
         assert {item["author_role"] for item in stored} == {"user", "assistant", "system"}
         assert all(item["observed_at"].endswith("Z") for item in stored)
         aliases = []

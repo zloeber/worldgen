@@ -1,10 +1,10 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]
 name = "worldgen"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Local-first world package prototype"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -19,9 +19,35 @@ worldgen = "worldgen.cli:main"
 
 [dependency-groups]
 dev = [
+  "bandit>=1.8.0",
+  "pip-audit>=2.9.0",
   "pytest>=8.3.0",
+  "ruff>=0.8.0",
 ]
+
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.version.raw-options]
+fallback_version = "0.1.0"
+
+[tool.hatch.build.hooks.vcs]
+version-file = "src/worldgen/_version.py"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = [".venv", "src/worldgen/_version.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+ignore = ["E501"]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]
+skips = ["B101"]

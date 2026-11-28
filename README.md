@@ -8,6 +8,7 @@ Milestone 1 now includes a functioning local-first prototype that can initialize
 - `docs/architecture/personal-world-poc.md`
 - `docs/development/adr-0001-world-foundation-decisions.md`
 - `docs/development/adr-0002-development-context-scaffold.md`
+- `docs/development/adr-0004-ci-and-semantic-release.md`
 - `docs/data-contract-v1.md`
 - `docs/world-development-recipes.md`
 
@@ -72,7 +73,27 @@ uv sync
 uv build
 ```
 
-`uv build` writes an sdist and wheel under `dist/`. The `worldgen` console script points at the Click command group.
+`uv build` writes an sdist and wheel under `dist/`. The package version comes from git tags via hatch-vcs. A tagged commit builds as that version, and later commits build as the next development version. If git metadata is unavailable, the version falls back to `0.1.0`. The `worldgen` console script points at the Click command group.
+
+## CI and releases
+
+GitHub Actions runs unit tests, ruff, pip-audit, bandit, and `uv build` on pushes and pull requests. Pushes to `main` read commit subjects and create a semver tag when one of these prefixes is present:
+
+| Subject prefix | Version bump |
+| --- | --- |
+| `feat!:`, `fix!:`, or `BREAKING CHANGE` | major |
+| `feat:` or `feat(scope):` | minor |
+| `fix:`, `refactor:`, `perf:`, with an optional scope | patch |
+
+Other subjects, including `docs:`, `ci:`, and `chore:`, do not publish a release. A tag push builds the distributions, publishes them to TestPyPI and PyPI, and attaches them to the GitHub release. Publishing expects the `testpypi` and `production` GitHub environments with PyPI trusted publishing. Set `PAT_TOKEN` so the tag push can start that publish workflow.
+
+```bash
+uv run pytest
+uv run ruff check src/worldgen tests
+uv run ruff format --check src/worldgen tests
+uv run pip-audit
+uv run bandit -r src/worldgen -ll -c pyproject.toml
+```
 
 ## Optional model interpretation
 

@@ -54,3 +54,17 @@ Primary references:
 - `src/worldgen/models.py`
 - `src/worldgen/ingest.py`
 - `docs/development/adr-0003-click-uv-and-optional-litellm.md`
+
+## 2026-11-28 — CI pipeline and tag-based semantic versions
+
+- Added GitHub Actions for unit tests, ruff, pip-audit, bandit, and `uv build`.
+- Switched packaging to hatch-vcs so the wheel version follows git tags, with a `0.1.0` fallback.
+- Added a semantic-release workflow. `feat`, `fix`, `refactor`, `perf`, and breaking prefixes choose the next tag. Other subjects do not release.
+- Tag pushes build with uv, publish to TestPyPI and PyPI, and attach the distributions to the GitHub release.
+
+Primary references:
+- `.github/workflows/test.yaml`
+- `.github/workflows/semantic-release.yaml`
+- `.github/workflows/release.yaml`
+- `.github/scripts/next-version.sh`
+- `docs/development/adr-0004-ci-and-semantic-release.md`

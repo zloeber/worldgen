@@ -3,10 +3,10 @@ from __future__ import annotations
 import json
 import re
 import zipfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Iterable
 
 from .utils import normalize_text
 
@@ -77,7 +77,9 @@ def _load_conversation_text(text: str, origin: str) -> list[dict]:
 def _iter_conversation_documents(export_path: Path) -> list[tuple[str, str]]:
     if export_path.is_file() and export_path.suffix.lower() == ".zip":
         with zipfile.ZipFile(export_path) as archive:
-            names = sorted(name for name in archive.namelist() if _is_conversation_name(name) and not name.endswith("/"))
+            names = sorted(
+                name for name in archive.namelist() if _is_conversation_name(name) and not name.endswith("/")
+            )
             if not names:
                 raise FileNotFoundError(_MISSING_EXPORT)
             return [(name, archive.read(name).decode("utf-8")) for name in names]
@@ -148,7 +150,9 @@ def _observations_from_conversation(convo: dict) -> list[ExtractedObservation]:
         observations.append(
             ExtractedObservation(
                 source_reference=f"conversation:{convo_id}:message:{message_id}",
-                observed_at=_to_observed_at(message.get("create_time") if message.get("create_time") is not None else convo.get("create_time")),
+                observed_at=_to_observed_at(
+                    message.get("create_time") if message.get("create_time") is not None else convo.get("create_time")
+                ),
                 content=content,
                 author_role=author_role,
                 conversation_title=conversation_title,

@@ -42,10 +42,7 @@ def _proposal_by_token_frequency(world_path: Path) -> str:
             domain_members[token].append(entity["id"])
     top_tokens = [token for token, count in token_counter.most_common(5) if count > 1]
     candidate_evidence = [
-        evidence_id
-        for evidence in evidence
-        for evidence_id in [evidence["id"]]
-        if evidence.get("source_id")
+        evidence_id for evidence in evidence for evidence_id in [evidence["id"]] if evidence.get("source_id")
     ]
     body = {
         "candidate_domains": [

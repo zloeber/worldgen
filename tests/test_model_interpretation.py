@@ -65,10 +65,7 @@ def test_configured_model_adds_candidate_interpretations_once(tmp_path: Path) ->
     first = _ingest(world_path, model=config, complete=complete)
     assert first is not None
     assert calls and calls[0].api_base == "http://10.0.0.5:11434"
-    assertions = [
-        json.loads(path.read_text(encoding="utf-8"))
-        for path in (world_path / "assertions").glob("*.json")
-    ]
+    assertions = [json.loads(path.read_text(encoding="utf-8")) for path in (world_path / "assertions").glob("*.json")]
     interpreted = [item for item in assertions if item["interpretation_level"] == "interpretation"]
     assert len(interpreted) == 1
     assert interpreted[0]["status"] == "conflicting"

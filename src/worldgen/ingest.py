@@ -344,9 +344,7 @@ def _apply_model_interpretation(
     assertion_index = _existing_assertions(world_path)
     counts = {"interpreted_entities": 0, "interpreted_assertions": 0}
     for chunk in _chunk_observations(observations):
-        excerpt = "\n".join(
-            f"{item.get('author_role') or 'unknown'}: {item.get('content', '')}" for item in chunk
-        )
+        excerpt = "\n".join(f"{item.get('author_role') or 'unknown'}: {item.get('content', '')}" for item in chunk)
         payload = complete(config, _INTERPRET_PROMPT.replace("{excerpt}", excerpt))
         evidence_ids = []
         for item in chunk:

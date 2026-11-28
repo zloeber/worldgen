@@ -11,6 +11,9 @@
 - `docs/development/adr-0003-click-uv-and-optional-litellm.md`  
   Click CLI, uv/hatchling packaging, real ChatGPT export layouts, and optional LiteLLM interpretation aimed at a network Ollama server. Default ingestion stays deterministic.
 
+- `docs/development/adr-0004-ci-and-semantic-release.md`  
+  GitHub Actions for tests, lint, and security scans. Package versions come from git tags, and commit-subject prefixes choose the next semver tag.
+
 ## Decision status notes
 
 - **Established implementation:** what is in `src/worldgen/` + tests.

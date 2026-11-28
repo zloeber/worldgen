@@ -94,7 +94,12 @@ def initial_recipe_catalog() -> list[dict[str, Any]]:
                 "optional": ["model", "model_api_base"],
             },
             "prerequisites": ["world package initialized", "source path exists"],
-            "outputs": ["Source record", "Observation records", "Evidence records", "candidate Entity/Relationship/Assertion records"],
+            "outputs": [
+                "Source record",
+                "Observation records",
+                "Evidence records",
+                "candidate Entity/Relationship/Assertion records",
+            ],
             "applicable_record_kinds": ["Source", "Observation", "Evidence", "Entity", "Relationship", "Assertion"],
             "deterministic_operations": [
                 "content hashing",
@@ -407,7 +412,9 @@ def validate_recipe_catalog(world_path: Path) -> list[str]:
     errors: list[str] = []
     seen: set[str] = set()
     for definition in recipe_catalog_by_id(world_path).values():
-        errors.extend([f"{definition.get('id', '<unknown>')}: {message}" for message in validate_recipe_definition(definition)])
+        errors.extend(
+            [f"{definition.get('id', '<unknown>')}: {message}" for message in validate_recipe_definition(definition)]
+        )
         rid = definition.get("id")
         if isinstance(rid, str):
             seen.add(rid)
@@ -418,7 +425,9 @@ def validate_recipe_catalog(world_path: Path) -> list[str]:
     return errors
 
 
-def _compose_dependencies(recipe_id: str, catalog: dict[str, dict[str, Any]], order: list[str], visited: set[str]) -> None:
+def _compose_dependencies(
+    recipe_id: str, catalog: dict[str, dict[str, Any]], order: list[str], visited: set[str]
+) -> None:
     if recipe_id in visited:
         return
     visited.add(recipe_id)
@@ -505,7 +514,10 @@ def _run_ingest_source(world_path: Path, inputs: dict[str, Any]) -> dict[str, An
         origin=str(inputs["origin"]),
         model=model,
     )
-    return {"ingest_result": result, "source_id": stable_id("source", str(inputs["source_type"]), str(inputs["source_name"]), str(inputs["origin"]))}
+    return {
+        "ingest_result": result,
+        "source_id": stable_id("source", str(inputs["source_type"]), str(inputs["source_name"]), str(inputs["origin"])),
+    }
 
 
 def _run_discover_domains(world_path: Path, _inputs: dict[str, Any]) -> dict[str, Any]:
@@ -556,7 +568,9 @@ def run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any] | None =
     except Exception as exc:  # noqa: BLE001
         status = "failed"
         error_message = str(exc)
-        lifecycle.append({"step": "execute_operations", "status": "failed", "timestamp": utc_now(), "error": error_message})
+        lifecycle.append(
+            {"step": "execute_operations", "status": "failed", "timestamp": utc_now(), "error": error_message}
+        )
         lifecycle.extend(
             [
                 {"step": "validate_outputs", "status": "skipped", "timestamp": utc_now()},
@@ -601,4 +615,3 @@ def run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any] | None =
     execution_path = _record_execution(world_path, execution)
     execution["execution_path"] = execution_path.as_posix()
     return execution
-

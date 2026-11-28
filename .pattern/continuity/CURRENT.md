@@ -9,7 +9,8 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 - World package initialization, source ingestion, validation, indexing, and proposal generation are implemented.
 - Recipe system is implemented for catalog/contract/composition with three implemented recipes (`seed-foundation`, `ingest-source`, `discover-domains`) and planned placeholders for others.
 - Click CLI supports world operations and recipe lifecycle commands.
-- The project builds and installs with uv (`uv sync`, `uv build`) using hatchling.
+- The project builds and installs with uv (`uv sync`, `uv build`) using hatchling. The package version comes from git tags through hatch-vcs.
+- GitHub Actions runs unit tests, ruff, pip-audit, bandit, and `uv build`. Pushes to `main` cut a semver tag from commit-subject prefixes.
 - ChatGPT ingestion accepts a directory, conversation JSON, split conversation files, or a zip export and validates afterwards.
 - Optional LiteLLM interpretation can target an Ollama server. It is off unless a model is configured.
 
@@ -23,6 +24,7 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 - ADR 0001: Milestone 1 foundation decisions (canonical format, idempotent ingest, derived index, proposal boundaries).
 - ADR 0002: Lightweight development memory scaffold; no Patternmaker runtime dependency; development bootstrap remains a skill/workflow concern.
 - ADR 0003: Click CLI, uv packaging, real ChatGPT export layouts, and optional LiteLLM interpretation. Default ingest stays deterministic.
+- ADR 0004: CI checks and git-tag semantic versions driven by commit-subject prefixes.
 
 ## Known limitations
 

@@ -14,7 +14,7 @@ from .utils import read_json, stable_id, utc_now, write_json
 
 PROPOSAL_TYPE = "template_application"
 TEMPLATE_FILE = "template.json"
-BUNDLED_ROOT = Path(__file__).parent / "templates"
+BUNDLED_ROOT = Path(__file__).parent / "bundled_templates"
 LOCAL_DIRNAME = "templates"
 
 # Fields a template contributes. All are suggestions to review; none is enforced as schema or layout.

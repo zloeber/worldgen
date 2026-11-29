@@ -6,6 +6,7 @@ from pathlib import Path
 
 import click
 
+from . import templates as _templates  # noqa: F401  importing registers the template_application acceptance handler
 from .characterize import get_world_definition, propose_characterization  # importing registers the acceptance handler
 from .contracts import validate_world
 from .indexer import rebuild_index

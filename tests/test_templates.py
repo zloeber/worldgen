@@ -52,8 +52,15 @@ def test_handler_registered_on_import() -> None:
 
 
 def test_bundled_root_is_package_dir() -> None:
-    assert BUNDLED_ROOT == Path(templates.__file__).parent / "templates"
+    assert BUNDLED_ROOT == Path(templates.__file__).parent / "bundled_templates"
     assert (BUNDLED_ROOT / "home-infrastructure" / "1.0.0" / "template.json").is_file()
+
+
+def test_module_path_does_not_collide_with_data_dir() -> None:
+    assert templates.__file__.endswith("templates.py")
+    package_dir = Path(templates.__file__).parent
+    assert not (package_dir / "templates").exists()
+    assert (package_dir / "bundled_templates" / "home-infrastructure" / "1.0.0" / "template.json").is_file()
 
 
 def test_list_bundled(tmp_path: Path) -> None:

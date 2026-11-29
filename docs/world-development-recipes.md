@@ -59,7 +59,9 @@ Failed executions record the failure and skipped steps; they do not silently pro
 
 The catalog includes:
 
-- `seed-foundation` (**implemented**)
+- `seed-foundation` (**implemented**) - minimal deterministic foundation; unchanged
+- `characterize-world` (**implemented**) - answers to a `world_characterization` proposal; accept writes `world.json` `definition`
+- `apply-template` (**implemented**) - `template_application` proposal; accept records a hashed application in the definition
 - `evaluate-foundation` (planned)
 - `ingest-source` (**implemented**)
 - `reconcile-source` (planned)
@@ -67,9 +69,12 @@ The catalog includes:
 - `discover-relationships` (planned)
 - `reconcile-claims` (planned)
 - `discover-domains` (**implemented**)
+- `discover-constructs` (**implemented**) - evidence-backed `semantic_construct` proposals, deterministic with an optional model
 - `identify-gaps` (planned)
-- `compile-context` (planned)
+- `compile-context` (**implemented**) - deterministic Context JSON + Markdown; depends only on `ingest-source`, not on `reconcile-claims`
 - `evaluate-world` (planned)
+
+See `docs/characterization-and-context.md` for the characterization, template, construct, and context workflows.
 
 ## 4) Mapping current POC functionality to recipes
 
@@ -79,6 +84,10 @@ The catalog includes:
 | Foundation seeding | `worldgen recipe run ... seed-foundation` | `seed-foundation` |
 | Source registration + ingest | `worldgen ingest` / `ingest_source` | `ingest-source` |
 | Candidate domain proposals | `worldgen propose` / `generate_domain_proposals` | `discover-domains` |
+| World characterization | `worldgen characterize`, `definition show`, `review accept` | `characterize-world` |
+| Template application | `worldgen template list`, `show`, `apply` | `apply-template` |
+| Semantic constructs | `worldgen constructs discover`, `list`, `show` | `discover-constructs` |
+| Task context for agents | `worldgen context compile`, `show` | `compile-context` |
 | Contract validation | `worldgen validate` / `validate_world` | deterministic validation stage for all recipes |
 | Index rebuild + inspection | `worldgen index`, `explore`, `review` | post-recipe inspection and review surfaces |
 
@@ -103,7 +112,7 @@ Composition is dependency-ordered and intentionally simple (no workflow engine).
   - contract validation
   - composition helper
   - execution lifecycle recording
-  - implemented runners for `seed-foundation`, `ingest-source`, and `discover-domains`
+  - implemented runners for `seed-foundation`, `ingest-source`, `discover-domains`, `characterize-world`, `apply-template`, `discover-constructs`, and `compile-context`
 - Updated world initialization:
   - creates `recipes/definitions` and `recipes/executions`
   - seeds catalog definitions on init
@@ -115,16 +124,20 @@ Composition is dependency-ordered and intentionally simple (no workflow engine).
   - `worldgen recipe compose`
   - `worldgen recipe run`
   - `worldgen recipe history`
+- Added characterization and context services and CLI (see `docs/characterization-and-context.md`):
+  - `worldgen characterize`, `definition show`, `template list|show|apply`, `constructs discover|list|show`, `context compile|show`
+  - `worldgen review accept|reject` with typed acceptance side effects (`world_characterization`, `template_application`, `semantic_construct`)
+  - `ensure_recipe_catalog` promotes recipes that are `planned` on disk once they are implemented in code
 
 ## 8) Architectural conflicts and unresolved decisions
 
 - **Atomicity for multi-file recipe mutations:** current implementation records failures and mutation paths, but does not implement transactional rollback for partially written files. A next step is staged writes with commit/abort semantics.
 - **Execution ordering visibility:** history is persisted per execution record, but not additionally indexed; this is acceptable for filesystem-native scope, but could later use a derived index table.
-- **Model metadata policy:** `ingest-source` can optionally call LiteLLM when `model` is supplied. That output stays at `interpretation_level=interpretation` and is not auto-accepted. Other model-assisted recipes remain planned.
+- **Model metadata policy:** `ingest-source` can optionally call LiteLLM when `model` is supplied. That output stays at `interpretation_level=interpretation` and is not auto-accepted. `characterize-world` and `discover-constructs` can also take an optional model; their output remains a proposal. `compile-context` never calls a model. Other model-assisted recipes remain planned.
 
 ## 9) Recommendation for next recipe implementation
 
-Implement **`reconcile-claims`** next.
+Implement **`reconcile-claims`** next. It is still planned and is not a dependency of `compile-context`, which surfaces conflicting assertions side by side instead of resolving them.
 
-It directly builds on already-ingested assertions and evidence, strengthens conflict/supersession lineage, and provides high leverage for both `identify-gaps` and `evaluate-world`.
+It directly builds on already-ingested assertions and evidence, strengthens conflict/supersession lineage, and provides high leverage for both `identify-gaps` and `evaluate-world`. Staged multi-file writes and the World Explorer UI are also deferred.
 

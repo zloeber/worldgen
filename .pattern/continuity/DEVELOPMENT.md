@@ -82,3 +82,18 @@ Primary references:
 - `.agents/skills/secretzero-author/SKILL.md`
 - `.agents/skills/secretzero-agent/SKILL.md`
 - `.github/workflows/semantic-release.yaml`
+
+## 2026-11-29 — Characterization, templates, constructs, and context compilation
+
+- Added `characterize-world`, `apply-template`, `discover-constructs`, and `compile-context` as implemented recipes with service modules and CLI (`characterize`, `definition show`, `template`, `constructs`, `context`, `review accept|reject`).
+- Characterization and template applications write a `world.json` `definition` only after human acceptance. Constructs stay proposals; accepting one creates no entities or assertions.
+- Contexts compile deterministically from the filesystem, preserve status, interpretation level, validity, evidence, and conflicts, include agent constraints, and drop `reconcile-claims` as a dependency.
+- Contracts extended additively (new proposal types, `definition`, Context fields); `contract_version` stays `1.0.0` (ADR 0005).
+- Added an offline home-infrastructure fixture builder and an end-to-end CLI test with model calls blocked. Updated README and recipe docs and added `docs/characterization-and-context.md`.
+- Deferred: World Explorer UI, model-assisted context refinement, `reconcile-claims`, transactional recipe writes.
+
+Primary references:
+- `src/worldgen/characterize.py`, `templates.py`, `constructs.py`, `context.py`, `review.py`
+- `tests/test_home_infra_e2e.py`, `tests/home_infra.py`
+- `docs/characterization-and-context.md`
+- `docs/development/adr-0005-characterization-constructs-and-context-contracts.md`

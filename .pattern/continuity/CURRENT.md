@@ -7,7 +7,8 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 ## Current implementation state
 
 - World package initialization, source ingestion, validation, indexing, and proposal generation are implemented.
-- Recipe system is implemented for catalog/contract/composition with three implemented recipes (`seed-foundation`, `ingest-source`, `discover-domains`) and planned placeholders for others.
+- Recipe system is implemented for catalog/contract/composition. Implemented recipes: `seed-foundation`, `ingest-source`, `discover-domains`, `characterize-world`, `apply-template`, `discover-constructs`, `compile-context`. The rest (for example `reconcile-claims`, `identify-gaps`) are planned placeholders.
+- World characterization (`world.json` `definition`), bundled/local templates (`home-infrastructure`), semantic construct discovery, typed `review accept|reject`, and deterministic Context compilation (`contexts/<id>.json` + `.md`) are implemented and covered by an offline home-infrastructure end-to-end test. See `docs/characterization-and-context.md`.
 - Click CLI supports world operations and recipe lifecycle commands.
 - The project builds and installs with uv (`uv sync`, `uv build`) using hatchling. The package version comes from git tags through hatch-vcs.
 - GitHub Actions runs unit tests, ruff, pip-audit, bandit, and `uv build`. Pushes to `main` cut a semver tag from commit-subject prefixes.
@@ -19,6 +20,7 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 
 - Added repository-native development scaffold: root `AGENTS.md`, `.pattern` router/context/patterns/continuity, and `worldgen-development` skill.
 - Added ADR 0002 documenting development-context governance and recipe-system boundary decision.
+- Delivered characterization, templates, constructs, review accept/reject, and context compilation (Phases 1-3 of `docs/superpowers/specs/2026-11-29-world-characterization-context-design.md`), with docs, fixture, and ADR 0005.
 
 ## Active architectural decisions
 
@@ -26,12 +28,16 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 - ADR 0002: Lightweight development memory scaffold; no Patternmaker runtime dependency; development bootstrap remains a skill/workflow concern.
 - ADR 0003: Click CLI, uv packaging, real ChatGPT export layouts, and optional LiteLLM interpretation. Default ingest stays deterministic.
 - ADR 0004: CI checks and git-tag semantic versions driven by commit-subject prefixes.
+- ADR 0005: Additive contracts for `world_characterization`, `template_application`, and `semantic_construct` proposals, the `definition` block, and Context fields. `contract_version` stays `1.0.0`.
 
 ## Known limitations
 
 - Multi-file recipe mutations are not yet transactional.
 - Identity resolution remains heuristic and conservative.
-- Planned model-assisted recipes other than optional ingest interpretation are not implemented.
+- Planned model-assisted recipes other than optional ingest interpretation, characterization wording, and construct discovery are not implemented. Context compilation is deterministic only.
+- Conflicting assertions are surfaced in Contexts but not resolved (`reconcile-claims` is planned).
+- Task matching is lexical plus graph proximity; there is no semantic search.
+- The World Explorer web UI is deferred. It should consume the existing services and files.
 
 ## Open questions
 
@@ -42,7 +48,8 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 
 1. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
 2. Add staged-write strategy for recipe mutation safety.
-3. Expand decision/pattern coverage only as new implementation evidence appears.
+3. Design the World Explorer on top of the existing services (deferred).
+4. Expand decision/pattern coverage only as new implementation evidence appears.
 
 ## Reference links
 
@@ -50,4 +57,6 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 - Tests: `tests/`
 - ADRs: `docs/development/`
 - Recipes: `docs/world-development-recipes.md`
+- Characterization, constructs, context: `docs/characterization-and-context.md`
+- Fixture: `tests/home_infra.py`, `tests/fixtures/home_infra_world/`
 - Charter: `docs/charter.md`

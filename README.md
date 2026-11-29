@@ -9,8 +9,10 @@ Milestone 1 now includes a functioning local-first prototype that can initialize
 - `docs/development/adr-0001-world-foundation-decisions.md`
 - `docs/development/adr-0002-development-context-scaffold.md`
 - `docs/development/adr-0004-ci-and-semantic-release.md`
+- `docs/development/adr-0005-characterization-constructs-and-context-contracts.md`
 - `docs/data-contract-v1.md`
 - `docs/world-development-recipes.md`
+- `docs/characterization-and-context.md` (characterize, templates, constructs, context compilation)
 
 ## Development orientation
 
@@ -38,10 +40,11 @@ This scaffold is inspired by Patternmaker concepts and adapted for Worldgen's ex
 - Two independent organizational proposal approaches:
   - token-frequency conceptual domains
   - relationship connected components
-- Click CLI commands for init, ingest, validate, index, propose, and explore.
+- Click CLI commands for init, ingest, validate, index, propose, explore, review, characterize, template, constructs, and context.
 - Optional LiteLLM interpretation during ingest, including an Ollama server on the network. Ingestion stays deterministic when no model is configured.
 - First-class filesystem-native recipe definitions and execution history (`recipes/definitions`, `recipes/executions`).
 - Recipe CLI for discovery, composition, execution, and history inspection.
+- World characterization (`world.json` `definition`), optional templates, semantic construct discovery, typed proposal accept/reject, and deterministic purpose-driven Context compilation for agents. See `docs/characterization-and-context.md`. The World Explorer UI is deferred.
 
 ## Quickstart
 
@@ -63,6 +66,26 @@ uv run worldgen recipe run ./demo-world seed-foundation --inputs-json '{"perspec
 uv run worldgen recipe run ./demo-world ingest-source --inputs-json '{"source_type":"chatgpt_export","source_name":"chatgpt fixture","source_path":"./tests/fixtures/chatgpt_export","origin":"fixture://chatgpt"}'
 uv run worldgen recipe history ./demo-world
 ```
+
+### Characterize, discover constructs, and compile context
+
+Characterization, template applications, and constructs are proposals. Nothing is accepted until you run `review accept`.
+
+```bash
+uv run worldgen characterize ./demo-world --answers-json ./answers.json
+uv run worldgen review accept ./demo-world <proposal-id>
+uv run worldgen definition show ./demo-world
+uv run worldgen template list ./demo-world
+uv run worldgen template apply ./demo-world home-infrastructure
+uv run worldgen review accept ./demo-world <template-proposal-id>
+uv run worldgen constructs discover ./demo-world
+uv run worldgen constructs list ./demo-world --status proposed
+uv run worldgen review accept ./demo-world <construct-id>
+uv run worldgen context compile ./demo-world "Plex is down: restore media from the NAS backup"
+uv run worldgen context show ./demo-world <context-id> --format markdown
+```
+
+The matching recipes are `characterize-world`, `apply-template`, `discover-constructs`, and `compile-context`. The offline home-infrastructure fixture and end-to-end test are `tests/home_infra.py` and `tests/test_home_infra_e2e.py`.
 
 A ChatGPT data export can be a directory, a `conversations.json` file, split `conversations-*.json` files, or the original `.zip`. Text is kept from message parts, code, and user context. Image-only parts are skipped. Unix timestamps are stored as UTC date-times.
 
@@ -128,3 +151,4 @@ Coverage includes:
 - Index rebuilding
 - Organizational proposal generation
 - Validation of malformed records
+- Characterization, templates, constructs, and context compilation, including an offline home-infrastructure end-to-end workflow

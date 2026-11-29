@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from .characterize import propose_characterization  # importing registers the acceptance handler
+from .constructs import propose_constructs  # importing registers the acceptance handler
 from .ingest import ingest_source
 from .models import ModelConfig
 from .proposals import generate_domain_proposals
@@ -352,6 +353,47 @@ def initial_recipe_catalog() -> list[dict[str, Any]]:
             "depends_on": ["ingest-source"],
         },
         {
+            "id": "discover-constructs",
+            "version": "1.0.0",
+            "name": "Discover constructs",
+            "purpose": "Propose evidence-backed semantic constructs (capabilities, systems, concerns, processes) that group existing entities, with overlapping memberships and explicit uncertainty.",
+            "implementation_status": "implemented",
+            "inputs": {"required": [], "optional": ["model", "model_api_base", "max_constructs"]},
+            "prerequisites": ["entities, relationships, assertions, and evidence exist from ingestion"],
+            "outputs": ["semantic_construct Proposals (status proposed)"],
+            "applicable_record_kinds": ["Entity", "Relationship", "Assertion", "Evidence", "Proposal"],
+            "deterministic_operations": [
+                "derive candidate groupings from explicit relationships, shared assertions, co-occurrence, and label terms",
+                "drop members that lack supporting evidence",
+                "skip duplicates and supersede constructs whose membership materially changed",
+            ],
+            "model_assisted_operations": [
+                "optional LiteLLM proposal of higher-level groupings, schema-validated against existing records",
+            ],
+            "validation_requirements": [
+                "every construct cites existing relationship, assertion, or evidence records",
+                "model output naming unknown or unrelated records is rejected",
+            ],
+            "evidence_and_provenance_requirements": [
+                "per-member supporting relationship, assertion, and evidence ids",
+                "record discovery method, basis, and model metadata when a model proposed the construct",
+            ],
+            "side_effects_and_mutations": [
+                "writes semantic_construct proposals under proposals/",
+                "never creates entities, relationships, or assertions; may mark older construct proposals superseded",
+            ],
+            "human_review_requirements": {
+                "automatic_acceptance": [],
+                "requires_human_review": ["semantic construct interpretations"],
+            },
+            "execution_metadata_requirements": ["execution id", "input snapshot", "model metadata when used"],
+            "reproducibility": {
+                "deterministic": True,
+                "notes": "Deterministic without a model; optional model suggestions are validated and recorded per construct.",
+            },
+            "depends_on": ["ingest-source"],
+        },
+        {
             "id": "identify-gaps",
             "version": "1.0.0",
             "name": "Identify gaps",
@@ -613,6 +655,19 @@ def _run_discover_domains(world_path: Path, _inputs: dict[str, Any]) -> dict[str
     return {"proposal_ids": proposal_ids}
 
 
+def _run_discover_constructs(world_path: Path, inputs: dict[str, Any]) -> dict[str, Any]:
+    max_constructs = inputs.get("max_constructs", 10)
+    if isinstance(max_constructs, bool) or not isinstance(max_constructs, int) or max_constructs < 1:
+        raise ValueError("max_constructs must be a positive integer")
+    model = None
+    if inputs.get("model"):
+        api_base = str(inputs.get("model_api_base") or "").strip() or None
+        model = ModelConfig(model=str(inputs["model"]), api_base=api_base)
+        inputs["model_metadata"] = {"provider": "litellm", "model": model.model, "api_base": model.api_base}
+    proposal_ids = propose_constructs(world_path, model=model, max_constructs=max_constructs)
+    return {"proposal_ids": proposal_ids}
+
+
 def _run_characterize_world(world_path: Path, inputs: dict[str, Any]) -> dict[str, Any]:
     answers = inputs["answers"]
     if not isinstance(answers, dict):
@@ -651,6 +706,8 @@ def _run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any]) -> dic
         return _run_apply_template(world_path, inputs)
     if recipe_id == "discover-domains":
         return _run_discover_domains(world_path, inputs)
+    if recipe_id == "discover-constructs":
+        return _run_discover_constructs(world_path, inputs)
     raise ValueError(f"recipe not implemented: {recipe_id}")
 
 

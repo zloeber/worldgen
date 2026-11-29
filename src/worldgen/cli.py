@@ -6,6 +6,7 @@ from pathlib import Path
 
 import click
 
+from . import constructs as _constructs  # noqa: F401  importing registers the semantic_construct acceptance handler
 from . import templates as _templates  # noqa: F401  importing registers the template_application acceptance handler
 from .characterize import get_world_definition, propose_characterization  # importing registers the acceptance handler
 from .contracts import validate_world
@@ -297,6 +298,57 @@ def template_apply(
     except (FileNotFoundError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
     click.echo(json.dumps({"proposal_id": proposal_id, "status": status}, sort_keys=True))
+
+
+@main.group("constructs")
+def constructs_group() -> None:
+    """Discover, list, and show semantic constructs (proposals of groupings over existing entities)."""
+
+
+@constructs_group.command("discover")
+@click.argument("path")
+@click.option("--max-constructs", default=10, show_default=True, type=click.IntRange(min=1), help="Max new proposals.")
+@click.option("--model", default=None, envvar="WORLDGEN_MODEL", help="Optional LiteLLM model, such as ollama/llama3.1.")
+@click.option(
+    "--model-api-base",
+    default=None,
+    envvar="WORLDGEN_MODEL_API_BASE",
+    help="API base for the model, such as an Ollama server. Falls back to OLLAMA_API_BASE.",
+)
+def constructs_discover(path: str, max_constructs: int, model: str | None, model_api_base: str | None) -> None:
+    """Propose semantic constructs from the world. Never accepts them."""
+    try:
+        proposal_ids = _constructs.propose_constructs(
+            Path(path), model=resolve_model_config(model, model_api_base), max_constructs=max_constructs
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps({"proposal_ids": proposal_ids}, sort_keys=True))
+
+
+@constructs_group.command("list")
+@click.argument("path")
+@click.option(
+    "--status",
+    default=None,
+    type=click.Choice(["proposed", "accepted", "rejected", "superseded"]),
+    help="Only constructs with this status.",
+)
+def constructs_list(path: str, status: str | None) -> None:
+    """List construct proposals."""
+    click.echo(json.dumps(_constructs.list_constructs(Path(path), status), indent=2, sort_keys=True))
+
+
+@constructs_group.command("show")
+@click.argument("path")
+@click.argument("construct_id")
+def constructs_show(path: str, construct_id: str) -> None:
+    """Print one construct proposal in full."""
+    try:
+        found = _constructs.get_construct(Path(path), construct_id)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(found, indent=2, sort_keys=True))
 
 
 @main.group("recipe")

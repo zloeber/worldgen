@@ -737,6 +737,40 @@ def propose_constructs(
     return written
 
 
+def list_constructs(world_path: Path, status: str | None = None) -> list[dict[str, Any]]:
+    """Summaries of ``semantic_construct`` proposals, optionally filtered by status, sorted by id."""
+    rows = []
+    for proposal in _load_constructs(world_path):
+        if status is not None and proposal.get("status") != status:
+            continue
+        body = proposal["body"]
+        rows.append(
+            {
+                "id": proposal["id"],
+                "label": body.get("label"),
+                "kind": body.get("kind"),
+                "status": proposal.get("status"),
+                "basis": body.get("basis"),
+                "discovery_method": body.get("discovery_method"),
+                "member_count": len(_members_of(proposal)),
+                "support_score": body.get("support_score"),
+            }
+        )
+    return rows
+
+
+def get_construct(world_path: Path, construct_id: str) -> dict[str, Any]:
+    """Return one ``semantic_construct`` proposal. Raises FileNotFoundError if absent or not a construct."""
+    if not construct_id or construct_id != Path(construct_id).name or construct_id in {".", ".."}:
+        raise FileNotFoundError(f"construct not found: {construct_id}")
+    path = world_path / "proposals" / f"{construct_id}.json"
+    if path.is_file():
+        record = read_json(path)
+        if record.get("proposal_type") == PROPOSAL_TYPE:
+            return record
+    raise FileNotFoundError(f"construct not found: {construct_id}")
+
+
 # --- acceptance ---------------------------------------------------------------------
 
 

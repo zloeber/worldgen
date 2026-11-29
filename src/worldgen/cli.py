@@ -244,6 +244,61 @@ def definition_show(path: str) -> None:
     click.echo(json.dumps(found, indent=2, sort_keys=True))
 
 
+@main.group("template")
+def template() -> None:
+    """List, show, and apply World templates."""
+
+
+@template.command("list")
+@click.argument("path")
+def template_list(path: str) -> None:
+    """List available templates (bundled and world-local)."""
+    click.echo(json.dumps(_templates.list_templates(Path(path)), indent=2, sort_keys=True))
+
+
+@template.command("show")
+@click.argument("path")
+@click.argument("template_id")
+@click.option("--version", default=None, help="Template version. Defaults to the highest available.")
+def template_show(path: str, template_id: str, version: str | None) -> None:
+    """Print a template with its resolution details."""
+    try:
+        found = _templates.load_template(Path(path), template_id, version)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(found, indent=2, sort_keys=True))
+
+
+@template.command("apply")
+@click.argument("path")
+@click.argument("template_id")
+@click.option("--version", default=None, help="Template version. Defaults to the highest available.")
+@click.option(
+    "--contribution-key",
+    "contribution_keys",
+    multiple=True,
+    help="Contribution field to accept (repeatable). Defaults to all fields.",
+)
+@click.option("--accept", "accept", is_flag=True, help="Accept the proposal immediately after creating it.")
+def template_apply(
+    path: str, template_id: str, version: str | None, contribution_keys: tuple[str, ...], accept: bool
+) -> None:
+    """Propose applying a template to a World."""
+    try:
+        proposal_id = _templates.propose_template_application(
+            Path(path),
+            template_id,
+            version,
+            accepted_contribution_keys=list(contribution_keys) or None,
+        )
+        status = "proposed"
+        if accept:
+            status = accept_proposal(Path(path), proposal_id)["status"]
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps({"proposal_id": proposal_id, "status": status}, sort_keys=True))
+
+
 @main.group("recipe")
 def recipe() -> None:
     """List, compose, run, and review recipe executions."""

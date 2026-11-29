@@ -8,6 +8,7 @@ from .characterize import propose_characterization  # importing registers the ac
 from .ingest import ingest_source
 from .models import ModelConfig
 from .proposals import generate_domain_proposals
+from .templates import propose_template_application  # importing registers the acceptance handler
 from .utils import read_json, stable_id, utc_now, write_json
 
 RECIPE_CONTRACT_VERSION = "1.0.0"
@@ -96,6 +97,47 @@ def initial_recipe_catalog() -> list[dict[str, Any]]:
             "reproducibility": {
                 "deterministic": True,
                 "notes": "Deterministic for identical answers without a model; optional model refinement is recorded in provenance.",
+            },
+            "depends_on": [],
+        },
+        {
+            "id": "apply-template",
+            "version": "1.0.0",
+            "name": "Apply template",
+            "purpose": "Propose applying a reusable World template's suggested concepts, relationship types, and characterization questions as a reviewable proposal.",
+            "implementation_status": "implemented",
+            "inputs": {
+                "required": ["template_id"],
+                "optional": ["version", "accepted_contribution_keys"],
+            },
+            "prerequisites": ["world package initialized", "template available in bundled or world templates/"],
+            "outputs": ["template_application Proposal (status proposed)"],
+            "applicable_record_kinds": ["World", "Proposal"],
+            "deterministic_operations": [
+                "resolve template by id and version (highest version when omitted)",
+                "hash template content for provenance",
+                "write a proposal with proposed and selected contributions",
+            ],
+            "model_assisted_operations": [],
+            "validation_requirements": [
+                "template passes template validation",
+                "contribution keys are known suggestion fields",
+            ],
+            "evidence_and_provenance_requirements": [
+                "record template id, version, source, path, and content hash in the proposal",
+            ],
+            "side_effects_and_mutations": [
+                "writes a proposal under proposals/",
+                "does not modify world.json; acceptance is a separate human-governed step",
+            ],
+            "human_review_requirements": {
+                "automatic_acceptance": [],
+                "requires_human_review": ["the template application and its selected contributions"],
+            },
+            "execution_metadata_requirements": ["execution id", "input snapshot"],
+            "reproducibility": {
+                "deterministic": True,
+                "notes": "Deterministic for identical template content and inputs.",
             },
             "depends_on": [],
         },
@@ -584,6 +626,20 @@ def _run_characterize_world(world_path: Path, inputs: dict[str, Any]) -> dict[st
     return {"proposal_id": proposal_id}
 
 
+def _run_apply_template(world_path: Path, inputs: dict[str, Any]) -> dict[str, Any]:
+    template_id = inputs["template_id"]
+    if not isinstance(template_id, str) or not template_id:
+        raise ValueError("template_id must be a non-empty string")
+    version = inputs.get("version")
+    if version is not None and (not isinstance(version, str) or not version):
+        raise ValueError("version must be a non-empty string")
+    keys = inputs.get("accepted_contribution_keys")
+    if keys is not None and (not isinstance(keys, list) or not all(isinstance(key, str) for key in keys)):
+        raise ValueError("accepted_contribution_keys must be a list of strings")
+    proposal_id = propose_template_application(world_path, template_id, version, accepted_contribution_keys=keys)
+    return {"proposal_id": proposal_id}
+
+
 def _run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any]) -> dict[str, Any]:
     if recipe_id == "seed-foundation":
         return _run_seed_foundation(world_path, inputs)
@@ -591,6 +647,8 @@ def _run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any]) -> dic
         return _run_ingest_source(world_path, inputs)
     if recipe_id == "characterize-world":
         return _run_characterize_world(world_path, inputs)
+    if recipe_id == "apply-template":
+        return _run_apply_template(world_path, inputs)
     if recipe_id == "discover-domains":
         return _run_discover_domains(world_path, inputs)
     raise ValueError(f"recipe not implemented: {recipe_id}")

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,40 @@ AcceptanceHandler = Callable[[Path, dict[str, Any]], None]
 
 # proposal_type -> side-effect callback run on acceptance (before status is persisted).
 _ACCEPTANCE_HANDLERS: dict[str, AcceptanceHandler] = {}
+
+
+# Proposal types whose acceptance has required side effects -> (module, registration function). Accepting one of
+# these without its handler would silently flip status only, so the module is imported (and the handler
+# re-registered if it was cleared) before acceptance.
+_LAZY_HANDLER_MODULES: dict[str, str] = {
+    "world_characterization": "worldgen.characterize",
+    "template_application": "worldgen.templates",
+    "semantic_construct": "worldgen.constructs",
+}
+_LAZY_REGISTER_FUNCTIONS: dict[str, str] = {
+    "world_characterization": "register_characterization_handler",
+    "template_application": "register_template_handler",
+    "semantic_construct": "register_construct_handler",
+}
+
+
+def _ensure_handler(proposal_type: str) -> None:
+    """Make sure the acceptance handler for a side-effecting proposal type is registered, or raise."""
+    module_name = _LAZY_HANDLER_MODULES.get(proposal_type)
+    if module_name is None or proposal_type in _ACCEPTANCE_HANDLERS:
+        return
+    try:
+        module = importlib.import_module(module_name)
+    except ImportError as exc:
+        raise RuntimeError(
+            f"no acceptance handler registered for {proposal_type!r}: cannot import {module_name}"
+        ) from exc
+    if proposal_type not in _ACCEPTANCE_HANDLERS:  # module was already imported but its handler was cleared
+        register = getattr(module, _LAZY_REGISTER_FUNCTIONS[proposal_type], None)
+        if callable(register):
+            register()
+    if proposal_type not in _ACCEPTANCE_HANDLERS:
+        raise RuntimeError(f"no acceptance handler registered for {proposal_type!r}")
 
 
 def register_acceptance_handler(proposal_type: str, callback: AcceptanceHandler) -> None:
@@ -40,7 +75,10 @@ def _decide(
     handlers: dict[str, AcceptanceHandler],
 ) -> dict[str, Any]:
     path, proposal = _load_pending(world_path, proposal_id)
-    handler = handlers.get(str(proposal.get("proposal_type")))
+    proposal_type = str(proposal.get("proposal_type"))
+    if status == "accepted":
+        _ensure_handler(proposal_type)
+    handler = handlers.get(proposal_type)
     if handler is not None:
         handler(world_path, proposal)
     now = utc_now()

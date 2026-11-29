@@ -217,18 +217,43 @@ def get_world_definition(world_path: Path) -> dict[str, Any] | None:
     return definition if isinstance(definition, dict) else None
 
 
+def _merge_applications(existing: list[Any], incoming: list[Any]) -> list[Any]:
+    """Accepted history first, then any incoming entries not already recorded (exact duplicates are dropped)."""
+    merged = list(existing)
+    for item in incoming:
+        if item not in merged:
+            merged.append(item)
+    return merged
+
+
 def _on_accept(world_path: Path, proposal: dict[str, Any]) -> None:
+    """Merge the proposed definition into the accepted one.
+
+    Blank/omitted answer fields keep their previously accepted values, so a follow-up that only changes some
+    fields never wipes the rest. Non-blank fields replace. ``template_applications`` is accepted history owned by
+    template proposals and is always preserved.
+    """
     definition = validate_definition(proposal.get("body"))
     now = utc_now()
-    definition["updated_at"] = now
-    definition["provenance"] = {**definition["provenance"], "proposal_id": proposal["id"]}
     world_file = world_path / "world.json"
     world = read_json(world_file)
     existing = world.get("definition")
-    if isinstance(existing, dict) and isinstance(existing.get("template_applications"), list):
-        # Template applications are accepted history owned by template proposals; never drop them.
-        definition["template_applications"] = [*existing["template_applications"], *definition["template_applications"]]
-    world["definition"] = definition
+    preserved: list[str] = []
+    if isinstance(existing, dict):
+        for name in ANSWER_FIELDS:
+            if _is_blank(definition[name]) and not _is_blank(existing.get(name)):
+                definition[name] = existing[name]
+                preserved.append(name)
+        prior = existing.get("template_applications")
+        if isinstance(prior, list):
+            definition["template_applications"] = _merge_applications(prior, definition["template_applications"])
+    definition["updated_at"] = now
+    definition["provenance"] = {**definition["provenance"], "proposal_id": proposal["id"]}
+    if preserved:
+        definition["provenance"]["preserved_fields"] = preserved
+    else:
+        definition["provenance"].pop("preserved_fields", None)
+    world["definition"] = validate_definition(definition)
     world["updated_at"] = now
     write_json(world_file, world)
 

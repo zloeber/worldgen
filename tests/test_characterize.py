@@ -12,11 +12,12 @@ from worldgen.characterize import (
     get_world_definition,
     propose_characterization,
     register_characterization_handler,
+    validate_definition,
 )
 from worldgen.contracts import validate_record
 from worldgen.models import ModelConfig
 from worldgen.review import accept_proposal, reject_proposal
-from worldgen.utils import read_json
+from worldgen.utils import read_json, write_json
 from worldgen.world import init_world
 
 ANSWERS: dict[str, Any] = {
@@ -121,6 +122,43 @@ def test_update_creates_new_proposal_and_replaces_on_accept(tmp_path: Path) -> N
     definition = get_world_definition(world)
     assert definition["purpose"] == "updated purpose"
     assert definition["provenance"]["proposal_id"] == second
+
+
+def test_partial_followup_merges_instead_of_wiping_definition(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    accept_proposal(world, propose_characterization(world, ANSWERS))
+    second = propose_characterization(world, {"agent_constraints": ["never reboot the NAS"]})
+    # The proposal body itself is a sparse update; the merge happens on acceptance.
+    assert read_json(world / "proposals" / f"{second}.json")["body"]["purpose"] == ""
+    accept_proposal(world, second)
+    definition = get_world_definition(world)
+    assert definition["agent_constraints"] == ["never reboot the NAS"]
+    for key in ("purpose", "scope", "boundaries", "intended_uses", "terminology", "source_expectations"):
+        assert definition[key] == ANSWERS[key]
+    assert definition["assumptions"] == ANSWERS["assumptions"]
+    assert definition["open_questions"] == ANSWERS["open_questions"]
+    assert definition["provenance"]["proposal_id"] == second
+    assert definition["provenance"]["preserved_fields"]
+    validate_definition(definition)
+
+
+def test_followup_preserves_template_applications_without_duplicates(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    accept_proposal(world, propose_characterization(world, ANSWERS))
+    application = {"template_id": "t", "version": "1.0.0", "proposal_id": "proposal-x"}
+    world_json = read_json(world / "world.json")
+    world_json["definition"]["template_applications"] = [application]
+    write_json(world / "world.json", world_json)
+    second = propose_characterization(world, {"scope": "LAN only"})
+    proposal_path = world / "proposals" / f"{second}.json"
+    proposal = read_json(proposal_path)
+    proposal["body"]["template_applications"] = [application, {"template_id": "u", "proposal_id": "proposal-y"}]
+    write_json(proposal_path, proposal)
+    accept_proposal(world, second)
+    definition = get_world_definition(world)
+    assert definition["scope"] == "LAN only"
+    assert definition["purpose"] == ANSWERS["purpose"]
+    assert [a["proposal_id"] for a in definition["template_applications"]] == ["proposal-x", "proposal-y"]
 
 
 def test_accept_rejects_invalid_body_and_leaves_proposal(tmp_path: Path) -> None:

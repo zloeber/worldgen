@@ -473,16 +473,68 @@ def test_membership_change_supersedes_old_proposed_and_accepted(tmp_path: Path) 
     assert propose_constructs(world) == []
 
 
-def test_accepted_construct_is_superseded_when_membership_changes(tmp_path: Path) -> None:
+def _grow_explicit_group(world: Path) -> list[str]:
+    _evidence(world, "ev-7", "Proxmox runs on the UPS")
+    _rel(world, "r-prox-ups", "e-prox", "e-ups", ["ev-7"])
+    return propose_constructs(world)
+
+
+def test_accepted_construct_survives_membership_change_until_replacement_accepted(tmp_path: Path) -> None:
     world = _home_world(tmp_path)
     ids = propose_constructs(world)
     explicit = next(p for p in _proposals(world) if p["body"]["basis"] == "explicit_relationships")
     accept_proposal(world, explicit["id"])
-    _evidence(world, "ev-7", "Proxmox runs on the UPS")
-    _rel(world, "r-prox-ups", "e-prox", "e-ups", ["ev-7"])
-    new_ids = propose_constructs(world)
-    assert any(pid not in ids for pid in new_ids)
+    new_ids = _grow_explicit_group(world)
+    replacement = next(
+        p for p in _proposals(world) if p["id"] in new_ids and p["body"]["basis"] == "explicit_relationships"
+    )
+    assert replacement["id"] not in ids
+
+    # Proposing never demotes an accepted construct; the replacement only records what it would replace.
+    old_path = world / "proposals" / f"{explicit['id']}.json"
+    assert read_json(old_path)["status"] == "accepted"
+    assert "superseded_by" not in read_json(old_path)
+    assert explicit["id"] in replacement["body"]["supersedes"]
+    assert replacement["body"]["supersedes_accepted"] == [explicit["id"]]
+    assert explicit["id"] not in {o["construct_id"] for o in replacement["body"]["overlaps"]}
+    assert replacement["status"] == "proposed"
+    assert propose_constructs(world) == []  # quiet while the decision is pending
+    assert read_json(old_path)["status"] == "accepted"
+
+    accept_proposal(world, replacement["id"])
+    old = read_json(old_path)
+    assert old["status"] == "superseded"
+    assert old["superseded_by"] == replacement["id"]
+    assert old["updated_at"]
+    assert validate_record(old, old_path) == []
+    assert read_json(world / "proposals" / f"{replacement['id']}.json")["status"] == "accepted"
+
+
+def test_rejected_replacement_leaves_accepted_construct_in_place(tmp_path: Path) -> None:
+    world = _home_world(tmp_path)
+    propose_constructs(world)
+    explicit = next(p for p in _proposals(world) if p["body"]["basis"] == "explicit_relationships")
+    accept_proposal(world, explicit["id"])
+    new_ids = _grow_explicit_group(world)
+    replacement = next(
+        p for p in _proposals(world) if p["id"] in new_ids and p["body"]["basis"] == "explicit_relationships"
+    )
+    reject_proposal(world, replacement["id"])
+    assert read_json(world / "proposals" / f"{explicit['id']}.json")["status"] == "accepted"
+    assert propose_constructs(world) == []
+
+
+def test_proposed_construct_is_still_superseded_immediately(tmp_path: Path) -> None:
+    world = _home_world(tmp_path)
+    propose_constructs(world)
+    explicit = next(p for p in _proposals(world) if p["body"]["basis"] == "explicit_relationships")
+    new_ids = _grow_explicit_group(world)
+    replacement = next(
+        p for p in _proposals(world) if p["id"] in new_ids and p["body"]["basis"] == "explicit_relationships"
+    )
     assert read_json(world / "proposals" / f"{explicit['id']}.json")["status"] == "superseded"
+    assert replacement["body"]["supersedes"] == [explicit["id"]]
+    assert "supersedes_accepted" not in replacement["body"]
 
 
 def _two_basis_same_label_world(tmp_path: Path) -> Path:
@@ -561,9 +613,11 @@ def test_reappearing_superseded_construct_never_clobbers_decision(tmp_path: Path
     propose_constructs(world)
     explicit = next(p for p in _proposals(world) if p["body"]["basis"] == "explicit_relationships")
     accept_proposal(world, explicit["id"], decision_note="keep")
-    _evidence(world, "ev-7", "Proxmox runs on the UPS")
-    _rel(world, "r-prox-ups", "e-prox", "e-ups", ["ev-7"])
-    propose_constructs(world)
+    new_ids = _grow_explicit_group(world)
+    replacement = next(
+        p for p in _proposals(world) if p["id"] in new_ids and p["body"]["basis"] == "explicit_relationships"
+    )
+    accept_proposal(world, replacement["id"])
     path = world / "proposals" / f"{explicit['id']}.json"
     assert read_json(path)["status"] == "superseded"
     # The world reverts, so the original grouping (same id) is generated again.

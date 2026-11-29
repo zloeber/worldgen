@@ -74,11 +74,11 @@ Answers are the user's own statements, not verified facts. They do not create En
 
 | `proposal_type` | Body | Accept side effect |
 | --- | --- | --- |
-| `world_characterization` | A full definition body | Merges into `world.json.definition` |
+| `world_characterization` | A definition body (sparse follow-ups allowed) | Merges into `world.json.definition`: blank fields keep previously accepted values, non-blank fields replace, `template_applications` is always preserved |
 | `template_application` | `template` (id, version, source, content hash), `proposed_contributions`, `accepted_contributions` | Appends an entry to `definition.template_applications` |
-| `semantic_construct` | `kind`, `label`, `description`, `member_entity_ids`, `supporting_evidence_ids`, `caveats`, `alternatives`, `overlaps`, `discovery_method`, `basis`, optional `model`, `supersedes` | Marks the construct accepted. No new entities, relationships, or assertions are created |
+| `semantic_construct` | `kind`, `label`, `description`, `member_entity_ids`, `supporting_evidence_ids`, `caveats`, `alternatives`, `overlaps`, `discovery_method`, `basis`, optional `model`, `supersedes`, `supersedes_accepted` | Marks the construct accepted and retires any accepted construct it replaces. No new entities, relationships, or assertions are created |
 
-Accept and reject are typed per proposal type through `worldgen review accept|reject`. Rejected proposals apply no side effects. Types with no registered handler (for example `organizational_structure`) only change status.
+Accept and reject are typed per proposal type through `worldgen review accept|reject`. Rejected proposals apply no side effects. Types with no registered handler (for example `organizational_structure`) only change status. For `world_characterization`, `template_application`, and `semantic_construct`, accept lazily imports the owning module so the handler is always registered, and raises a clear error otherwise.
 
 ### Context (additive fields)
 
@@ -101,7 +101,7 @@ A semantic construct is a reviewable grouping over existing entities: a capabili
 - **Deterministic stage (always):** candidates come from explicit relationship neighborhoods, shared assertions, repeated co-occurrence, and shared label terms. Explicit relationships are preferred. A member without supporting evidence is dropped.
 - **Overlap is allowed.** An entity can belong to several constructs. `overlaps` lists the other active constructs that share members.
 - **Optional model stage:** with `--model`, a bounded prompt (candidates plus existing constructs, not the whole World) may propose higher-level groupings. Output is schema-validated and rejected if it names unknown or unrelated records. A model failure falls back to the deterministic candidates and records `model_error`.
-- **Incremental:** rerunning skips duplicates and rejected constructs, and supersedes an earlier construct whose membership changed materially.
+- **Incremental:** rerunning skips duplicates and rejected constructs, and a construct whose membership changed materially supersedes the earlier *proposed* one immediately. An earlier *accepted* construct stays accepted: the replacement records `supersedes` / `supersedes_accepted`, and the old construct becomes `superseded` only when the replacement is accepted.
 - `discover-domains` (`worldgen propose`) is unchanged and independent.
 
 ## 5. Context compilation and how an agent consumes it

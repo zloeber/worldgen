@@ -655,7 +655,7 @@ def _plan(
         if old["id"] in current_ids:
             continue  # still generated alongside this candidate: a sibling, not a stale version
         if old["status"] in ACTIVE_PROPOSAL_STATUSES:
-            supersede.append(old)
+            supersede.append(old)  # callers only retire *proposed* ones now; accepted ones wait for acceptance
         # a rejected same-identity construct with materially different membership may be proposed afresh
     return False, supersede
 
@@ -669,8 +669,10 @@ def propose_constructs(
     """Write new ``semantic_construct`` proposals (never accepted here) and return their ids.
 
     Deterministic candidates are always considered; a model, when given, may add higher-level constructs after
-    validation. Runs are incremental: duplicates and rejected constructs are skipped, and a construct whose
-    membership materially changed supersedes the earlier proposed/accepted one.
+    validation. Runs are incremental: duplicates and rejected constructs are skipped. A construct whose
+    membership materially changed immediately supersedes the earlier *proposed* one, but an earlier *accepted*
+    construct is only recorded in ``supersedes`` / ``supersedes_accepted``; it stays accepted until the
+    replacement itself is accepted (see ``_on_accept``).
     """
     world = _load_world(world_path)
     existing = _load_constructs(world_path)
@@ -710,6 +712,9 @@ def propose_constructs(
             body["model_error"] = model_error
         if supersede:
             body["supersedes"] = sorted(s["id"] for s in supersede)
+            pending_accepted = sorted(s["id"] for s in supersede if s["status"] == "accepted")
+            if pending_accepted:
+                body["supersedes_accepted"] = pending_accepted
         proposal: dict[str, Any] = {
             "id": candidate["id"],
             "kind": "Proposal",
@@ -728,6 +733,8 @@ def propose_constructs(
         write_json(path, proposal)
         now = utc_now()
         for old in supersede:
+            if old["status"] != "proposed":
+                continue  # an accepted construct is only retired when its replacement is accepted
             old["status"] = "superseded"
             old["updated_at"] = now
             old["superseded_by"] = candidate["id"]
@@ -808,11 +815,33 @@ def _on_accept(world_path: Path, proposal: dict[str, Any]) -> None:
     missing = sorted(set(evidence_ids) - _record_ids(world_path, "evidence"))
     if missing:
         raise ValueError(f"evidence_ids references missing records: {missing}")
+    supersedes = body.get("supersedes", [])
+    if not isinstance(supersedes, list) or not all(isinstance(i, str) for i in supersedes):
+        raise ValueError("supersedes must be a list of strings")
+    now = utc_now()
     body["acceptance"] = {
-        "accepted_at": utc_now(),
+        "accepted_at": now,
         "proposal_id": proposal["id"],
         "note": "Accepted as an organizational interpretation; no entities, relationships, or assertions were created.",
     }
+    _supersede_replaced(world_path, proposal["id"], supersedes, now)
+
+
+def _supersede_replaced(world_path: Path, replacement_id: str, replaced_ids: list[str], now: str) -> None:
+    """Retire accepted constructs that the newly accepted replacement supersedes."""
+    for old_id in replaced_ids:
+        if old_id == replacement_id or old_id != Path(old_id).name:
+            continue
+        path = world_path / "proposals" / f"{old_id}.json"
+        if not path.is_file():
+            continue
+        old = read_json(path)
+        if old.get("proposal_type") != PROPOSAL_TYPE or old.get("status") != "accepted":
+            continue  # only accepted constructs wait for this; proposed ones were retired at proposal time
+        old["status"] = "superseded"
+        old["updated_at"] = now
+        old["superseded_by"] = replacement_id
+        write_json(path, old)
 
 
 def register_construct_handler() -> None:

@@ -224,6 +224,10 @@ def _on_accept(world_path: Path, proposal: dict[str, Any]) -> None:
     definition["provenance"] = {**definition["provenance"], "proposal_id": proposal["id"]}
     world_file = world_path / "world.json"
     world = read_json(world_file)
+    existing = world.get("definition")
+    if isinstance(existing, dict) and isinstance(existing.get("template_applications"), list):
+        # Template applications are accepted history owned by template proposals; never drop them.
+        definition["template_applications"] = [*existing["template_applications"], *definition["template_applications"]]
     world["definition"] = definition
     world["updated_at"] = now
     write_json(world_file, world)

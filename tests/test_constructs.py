@@ -270,13 +270,73 @@ def test_evidence_required_ungrounded_groups_are_dropped(tmp_path: Path) -> None
     _source(world, "src-1")
     _entity(world, "e-a", "Orphan Alpha")
     _entity(world, "e-b", "Orphan Beta")  # shared token "orphan" but no relationship/assertion/evidence at all
-    assert generate_construct_candidates(world) == []
-    # Relationship with no (existing) evidence still cites a relationship ref; assertion groups need refs too.
-    _rel(world, "r-ab", "e-a", "e-b", ["ev-missing"])
     _entity(world, "e-c", "Orphan Gamma")
+    assert generate_construct_candidates(world) == []
+    # Relationships and assertions that cite no (or only missing) evidence cannot ground a construct.
+    _rel(world, "r-ab", "e-a", "e-b", ["ev-missing"])
     _rel(world, "r-ac", "e-a", "e-c", [])
-    for cand in generate_construct_candidates(world):
-        assert set(cand["supporting_evidence_ids"]) <= _all_ids(world, "evidence")
+    _assertion(world, "a-b", "e-b", "thing", [])
+    _assertion(world, "a-c", "e-c", "thing", ["ev-missing"])
+    assert generate_construct_candidates(world) == []
+    assert propose_constructs(world) == []
+    assert _proposals(world) == []
+
+
+def test_explicit_only_group_with_empty_evidence_ids_is_dropped(tmp_path: Path) -> None:
+    world = tmp_path / "w"
+    init_world(world, name="W", description="d")
+    _source(world, "src-1")
+    for eid, label in [("e-hub", "Hub"), ("e-x", "Xray"), ("e-y", "Yankee")]:
+        _entity(world, eid, label)
+    _rel(world, "r-hx", "e-hub", "e-x", [])
+    _rel(world, "r-hy", "e-hub", "e-y", [])
+    assert generate_construct_candidates(world) == []
+    # Once one relationship gains real evidence only the supported members survive; two are needed.
+    _evidence(world, "ev-1", "Hub drives Xray")
+    write_json(
+        world / "relationships" / "r-hx.json",
+        {**read_json(world / "relationships" / "r-hx.json"), "evidence_ids": ["ev-1"]},
+    )
+    cands = generate_construct_candidates(world)
+    assert [c["member_entity_ids"] for c in cands] == [["e-hub", "e-x"]]
+    assert cands[0]["excluded_entity_ids"] == ["e-y"]
+    assert cands[0]["supporting_evidence_ids"] == ["ev-1"]
+
+
+def test_term_group_counts_only_relationships_between_members(tmp_path: Path) -> None:
+    world = tmp_path / "w"
+    init_world(world, name="W", description="d")
+    _source(world, "src-1")
+    for eid, label in [("e-1", "Media Server"), ("e-2", "Media Library"), ("e-3", "Gateway"), ("e-4", "Firewall")]:
+        _entity(world, eid, label)
+    _evidence(world, "ev-1", "Media Server serves Media Library")
+    _evidence(world, "ev-2", "The Gateway uplink feeds the lab")
+    _evidence(world, "ev-3", "Gateway fronts the Firewall")
+    _rel(world, "r-12", "e-1", "e-2", ["ev-1"], basis="co_occurrence")
+    _rel(world, "r-13", "e-1", "e-3", ["ev-2"])
+    _rel(world, "r-34", "e-3", "e-4", ["ev-3"])
+    term = next(c for c in generate_construct_candidates(world) if c["basis"] == "shared_label_term")
+    assert term["supporting_relationship_ids"] == ["r-12"]
+    assert term["supporting_evidence_ids"] == ["ev-1"]
+    assert term["support_basis"]["explicit"] == 0
+
+
+def test_label_term_groups_rank_below_real_clusters(tmp_path: Path) -> None:
+    world = tmp_path / "w"
+    init_world(world, name="W", description="d")
+    _source(world, "src-1")
+    for eid, label in [("e-1", "Media Server"), ("e-2", "Media Library"), ("e-3", "Gateway"), ("e-4", "Firewall")]:
+        _entity(world, eid, label)
+    _evidence(world, "ev-1", "Media Server hosts Media Library")
+    _evidence(world, "ev-2", "Gateway protects Firewall")
+    _rel(world, "r-12", "e-1", "e-2", ["ev-1"])  # explicit pair, also a term group via "media"
+    _rel(world, "r-34", "e-3", "e-4", ["ev-2"])
+    _assertion(world, "a-1", "e-1", "media", ["ev-1"])
+    _assertion(world, "a-2", "e-2", "media", ["ev-1"])
+    bases = [c["basis"] for c in generate_construct_candidates(world)]
+    assert bases.index("shared_label_term") > max(
+        i for i, b in enumerate(bases) if b in {"explicit_relationships", "shared_assertion"}
+    )
 
 
 def test_rejected_and_superseded_records_are_ignored(tmp_path: Path) -> None:
@@ -425,6 +485,122 @@ def test_accepted_construct_is_superseded_when_membership_changes(tmp_path: Path
     assert read_json(world / "proposals" / f"{explicit['id']}.json")["status"] == "superseded"
 
 
+def _two_basis_same_label_world(tmp_path: Path) -> Path:
+    """Disjoint groups sharing the label "media": one from an assertion, one from a label term."""
+    world = tmp_path / "w"
+    init_world(world, name="W", description="d")
+    _source(world, "src-1")
+    for eid, label in [("e-1", "Media Server"), ("e-2", "Media Library"), ("e-3", "Kodi"), ("e-4", "Plex")]:
+        _entity(world, eid, label)
+    _evidence(world, "ev-1", "Media Server serves the Media Library")
+    _evidence(world, "ev-2", "Kodi is media")
+    _evidence(world, "ev-3", "Plex is media")
+    _rel(world, "r-12", "e-1", "e-2", ["ev-1"], basis="co_occurrence")
+    _assertion(world, "a-3", "e-3", "media", ["ev-2"])
+    _assertion(world, "a-4", "e-4", "media", ["ev-3"])
+    return world
+
+
+def test_same_label_different_basis_does_not_flip_flop(tmp_path: Path) -> None:
+    world = _two_basis_same_label_world(tmp_path)
+    cands = generate_construct_candidates(world)
+    media = [c for c in cands if c["label"].lower() == "media"]
+    assert {c["basis"] for c in media} == {"shared_assertion", "shared_label_term"}
+    first = propose_constructs(world)
+    assert {c["id"] for c in media} <= set(first)
+    snapshot = {p["id"]: p for p in _proposals(world)}
+    for _ in range(3):
+        assert propose_constructs(world) == []
+        assert {p["id"]: p for p in _proposals(world)} == snapshot
+    assert all(p["status"] == "proposed" and "supersedes" not in p["body"] for p in snapshot.values())
+
+
+def test_same_label_same_basis_siblings_do_not_flip_flop(tmp_path: Path) -> None:
+    world = tmp_path / "w"
+    init_world(world, name="W", description="d")
+    _source(world, "src-1")
+    # Two unrelated hubs that happen to carry the same label.
+    for hub, a, b in [("e-h1", "e-a1", "e-b1"), ("e-h2", "e-a2", "e-b2")]:
+        _entity(world, hub, "Server")
+        _entity(world, a, f"Alpha {a}")
+        _entity(world, b, f"Beta {b}")
+        _evidence(world, f"ev-{hub}", f"{hub} links {a} and {b}")
+        _rel(world, f"r-{hub}-a", hub, a, [f"ev-{hub}"])
+        _rel(world, f"r-{hub}-b", hub, b, [f"ev-{hub}"])
+    explicit = [c for c in generate_construct_candidates(world) if c["basis"] == "explicit_relationships"]
+    assert len(explicit) == 2
+    assert len({c["label"] for c in explicit}) == 1
+    first = propose_constructs(world)
+    assert {c["id"] for c in explicit} <= set(first)
+    snapshot = {p["id"]: p for p in _proposals(world)}
+    for _ in range(3):
+        assert propose_constructs(world) == []
+        assert {p["id"]: p for p in _proposals(world)} == snapshot
+    assert all(p["status"] == "proposed" for p in snapshot.values())
+
+
+def test_shared_label_with_different_basis_never_supersedes_on_membership_change(tmp_path: Path) -> None:
+    world = _two_basis_same_label_world(tmp_path)
+    propose_constructs(world)
+    _entity(world, "e-5", "Jellyfin")
+    _evidence(world, "ev-5", "Jellyfin is media")
+    _assertion(world, "a-5", "e-5", "media", ["ev-5"])
+    propose_constructs(world)
+    statuses = {p["body"]["basis"]: p["status"] for p in _proposals(world) if p["body"]["label"].lower() == "media"}
+    assert statuses["shared_label_term"] == "proposed"
+    old_assertions = [
+        p for p in _proposals(world) if p["body"]["basis"] == "shared_assertion" and p["status"] == "superseded"
+    ]
+    assert len(old_assertions) == 1  # same label *and* basis: the grown assertion group revises the old one
+    for _ in range(2):
+        assert propose_constructs(world) == []
+
+
+def test_reappearing_superseded_construct_never_clobbers_decision(tmp_path: Path) -> None:
+    world = _home_world(tmp_path)
+    propose_constructs(world)
+    explicit = next(p for p in _proposals(world) if p["body"]["basis"] == "explicit_relationships")
+    accept_proposal(world, explicit["id"], decision_note="keep")
+    _evidence(world, "ev-7", "Proxmox runs on the UPS")
+    _rel(world, "r-prox-ups", "e-prox", "e-ups", ["ev-7"])
+    propose_constructs(world)
+    path = world / "proposals" / f"{explicit['id']}.json"
+    assert read_json(path)["status"] == "superseded"
+    # The world reverts, so the original grouping (same id) is generated again.
+    (world / "relationships" / "r-prox-ups.json").unlink()
+    assert explicit["id"] in {c["id"] for c in generate_construct_candidates(world)}
+    before = path.read_bytes()
+    new_ids = propose_constructs(world)
+    assert explicit["id"] not in new_ids
+    assert path.read_bytes() == before
+    persisted = read_json(path)
+    assert persisted["status"] == "superseded"
+    assert persisted["decision"]["note"] == "keep"
+    assert persisted["body"]["acceptance"]
+
+
+def test_accepted_construct_file_is_never_overwritten(tmp_path: Path) -> None:
+    world = _home_world(tmp_path)
+    ids = propose_constructs(world)
+    accept_proposal(world, ids[0], decision_note="ok")
+    path = world / "proposals" / f"{ids[0]}.json"
+    before = path.read_bytes()
+    for _ in range(2):
+        assert propose_constructs(world) == []
+    assert path.read_bytes() == before
+    assert read_json(path)["status"] == "accepted"
+
+
+def test_existing_proposal_file_is_never_overwritten_even_if_untracked(tmp_path: Path) -> None:
+    world = _home_world(tmp_path)
+    cand = generate_construct_candidates(world)[0]
+    path = world / "proposals" / f"{cand['id']}.json"
+    write_json(path, {"id": cand["id"], "kind": "Note", "status": "accepted", "decision": {"note": "x"}})
+    before = path.read_bytes()
+    assert cand["id"] not in propose_constructs(world)
+    assert path.read_bytes() == before
+
+
 # --- model stage ---------------------------------------------------------------
 
 
@@ -502,6 +678,24 @@ def test_model_invalid_refs_are_rejected(tmp_path: Path) -> None:
     assert [c["label"] for c in accepted] == ["Media Delivery"]
     assert len(rejected) == 13
     assert all(item["reason"] for item in rejected)
+
+
+def test_model_construct_without_existing_evidence_is_rejected(tmp_path: Path) -> None:
+    world = _home_world(tmp_path)
+    _rel(world, "r-no-ev", "e-router", "e-switch", [])
+    payload = {
+        "constructs": [
+            _model_construct(
+                label="Network",
+                member_entity_ids=["e-router", "e-switch"],
+                supporting_relationship_ids=["r-no-ev"],
+                supporting_evidence_ids=[],
+            )
+        ]
+    }
+    accepted, rejected = validate_model_constructs(world, payload)
+    assert accepted == []
+    assert "evidence" in rejected[0]["reason"]
 
 
 def test_model_rejected_constructs_never_written(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -595,6 +789,26 @@ def test_accept_refuses_dangling_references(tmp_path: Path) -> None:
         accept_proposal(world, ids[0])
     assert read_json(path)["status"] == "proposed"
     assert "acceptance" not in read_json(path)["body"]
+
+
+def test_accept_requires_existing_evidence(tmp_path: Path) -> None:
+    world = _home_world(tmp_path)
+    ids = propose_constructs(world)
+    path = world / "proposals" / f"{ids[0]}.json"
+    original = read_json(path)
+    for mutate in (
+        lambda p: p.update(evidence_ids=[]),
+        lambda p: p["body"].update(supporting_evidence_ids=[]),
+        lambda p: p.update(evidence_ids=["ev-ghost"]),
+    ):
+        proposal = read_json(path)
+        mutate(proposal)
+        write_json(path, proposal)
+        with pytest.raises(ValueError, match="evidence"):
+            accept_proposal(world, ids[0])
+        assert read_json(path)["status"] == "proposed"
+    write_json(path, original)
+    assert accept_proposal(world, ids[0])["status"] == "accepted"
 
 
 def test_accept_refuses_malformed_body(tmp_path: Path) -> None:

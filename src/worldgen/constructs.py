@@ -165,7 +165,8 @@ def _build(
         evidence |= {e for e in declared if world.mentions(e, entity_id)}
         return m_rels, m_asserts, sorted(evidence)
 
-    retained = [m for m in requested if any(support(m))]
+    # Every retained member must be backed by at least one existing evidence record.
+    retained = [m for m in requested if support(m)[2]]
     if len(retained) < MIN_MEMBERS:
         return None
     retained_set = set(retained)
@@ -185,7 +186,7 @@ def _build(
             }
         )
         evidence.update(m_evidence)
-    if not (rels or assertions or evidence):
+    if not evidence:
         return None
 
     rel_basis = Counter(r.get("relationship_basis", "co_occurrence") for r in rels.values())
@@ -225,7 +226,12 @@ def _build(
 
 def _rank_key(candidate: dict[str, Any]) -> tuple[Any, ...]:
     support = candidate["support_basis"]
-    tier = 2 if support["explicit"] else 1 if support["assertions"] else 0
+    # Label-term groups are the weakest hypothesis: they never outrank a real cluster, however many records
+    # their members happen to have.
+    if candidate["basis"] == "shared_label_term":
+        tier = 0
+    else:
+        tier = 2 if support["explicit"] else 1 if support["assertions"] else 0
     return (-tier, -candidate["support_score"], candidate["label"].lower(), candidate["id"])
 
 
@@ -321,7 +327,10 @@ def _term_groups(world: _World) -> list[tuple[str, set[str], set[str], set[str],
     ranked = sorted(((t, m) for t, m in by_token.items() if len(m) >= MIN_MEMBERS), key=lambda i: (-len(i[1]), i[0]))
     groups = []
     for token, members in ranked[:MAX_TERM_GROUPS]:
-        rel_ids = {i for i, r in world.relationships.items() if _touches(r, members)}
+        # Only relationships between members of this group count; edges to outsiders say nothing about the term.
+        rel_ids = {
+            i for i, r in world.relationships.items() if r["from_entity_id"] in members and r["to_entity_id"] in members
+        }
         assertion_ids = {i for i, a in world.assertions.items() if a["subject_entity_id"] in members}
         mentioned = {e for e in world.evidence if any(world.mentions(e, m) for m in members)}
         groups.append((token, members, rel_ids, assertion_ids, mentioned))
@@ -516,7 +525,7 @@ def _validate_one(world: _World, raw: Any) -> dict[str, Any]:
         caveats=caveats,
     )
     if built is None:
-        raise ValueError("fewer than two members have supporting records")
+        raise ValueError("fewer than two members are supported by existing evidence")
     if uncertainty.strip():
         built["uncertainty"] = uncertainty.strip()
     return built
@@ -604,22 +613,34 @@ def _members_of(proposal: dict[str, Any]) -> set[str]:
     return {m for m in members if isinstance(m, str)} if isinstance(members, list) else set()
 
 
-def _plan(candidate: dict[str, Any], existing: list[dict[str, Any]]) -> tuple[bool, list[dict[str, Any]]]:
-    """Return ``(skip, proposals_to_supersede)`` for a candidate against existing construct proposals."""
+def _plan(
+    candidate: dict[str, Any], existing: list[dict[str, Any]], current_ids: set[str]
+) -> tuple[bool, list[dict[str, Any]]]:
+    """Return ``(skip, proposals_to_supersede)`` for a candidate against existing construct proposals.
+
+    A candidate only revises an older proposal when it is the same construct seen again: same label *and* same
+    discovery basis (or a nested deterministic group of the same basis), and the older proposal is no longer
+    generated (``current_ids``). A shared label alone never supersedes, so two different constructs that happen
+    to share a label coexist instead of replacing each other run after run.
+    """
+    if any(old["id"] == candidate["id"] for old in existing):
+        return True, []  # same id in any status (incl. rejected/superseded/decided): never re-propose or overwrite
     norm_label = normalize_text(candidate["label"])
     members = set(candidate["member_entity_ids"])
     supersede: list[dict[str, Any]] = []
     for old in existing:
-        if old["status"] == "superseded":
-            continue
-        if old["id"] == candidate["id"]:
-            return True, []
         old_members = _members_of(old)
         similarity = _jaccard(old_members, members)
         same_label = normalize_text(str(old["body"].get("label", ""))) == norm_label
         same_basis = old["body"].get("basis") == candidate["basis"]
         if not same_label and same_basis and old_members == members:
             return True, []  # same grouping under another label
+        if old["status"] == "superseded":
+            continue
+        if same_label and not same_basis:
+            if similarity >= MINOR_CHANGE_JACCARD:
+                return True, []  # essentially the same grouping found another way; keep what is on file
+            continue  # different basis, different grouping: coexist, never supersede
         nested_revision = (
             candidate["discovery_method"] == "deterministic"
             and old["body"].get("discovery_method") == "deterministic"
@@ -631,6 +652,8 @@ def _plan(candidate: dict[str, Any], existing: list[dict[str, Any]]) -> tuple[bo
             continue
         if similarity >= MINOR_CHANGE_JACCARD:
             return True, []  # not a material change; keep what is already on file
+        if old["id"] in current_ids:
+            continue  # still generated alongside this candidate: a sibling, not a stale version
         if old["status"] in ACTIVE_PROPOSAL_STATUSES:
             supersede.append(old)
         # a rejected same-identity construct with materially different membership may be proposed afresh
@@ -663,23 +686,20 @@ def propose_constructs(
         except Exception as exc:  # model is optional; fall back to deterministic candidates
             model_error = f"{type(exc).__name__}: {exc}"
 
+    current_ids = {c["id"] for c in [*model_constructs, *candidates]}
     written: list[str] = []
-    batch: list[dict[str, Any]] = []  # proposals written during this run
     for candidate in [*model_constructs, *candidates]:
         if len(written) >= max_constructs:
             break
-        if any(
-            normalize_text(candidate["label"]) == normalize_text(p["body"]["label"])
-            or (candidate["basis"] == p["body"]["basis"] and set(candidate["member_entity_ids"]) == _members_of(p))
-            for p in batch
-        ):
-            continue
-        skip, supersede = _plan(candidate, existing)
+        path = world_path / "proposals" / f"{candidate['id']}.json"
+        if path.exists():
+            continue  # never overwrite a proposal file, whatever its status or decision
+        skip, supersede = _plan(candidate, existing, current_ids)
         if skip:
             continue
         others = [
             (p["id"], str(p["body"]["label"]), _members_of(p))
-            for p in [*existing, *batch]
+            for p in existing
             if p["status"] in ACTIVE_PROPOSAL_STATUSES and p["id"] not in {s["id"] for s in supersede}
         ]
         body = {k: v for k, v in candidate.items() if k != "id"}
@@ -705,7 +725,7 @@ def propose_constructs(
         if candidate["discovery_method"] == "deterministic":
             score = candidate["support_score"]
             proposal["confidence"] = round(score / (score + 2), 2)
-        write_json(world_path / "proposals" / f"{candidate['id']}.json", proposal)
+        write_json(path, proposal)
         now = utc_now()
         for old in supersede:
             old["status"] = "superseded"
@@ -713,7 +733,6 @@ def propose_constructs(
             old["superseded_by"] = candidate["id"]
             write_json(world_path / "proposals" / f"{old['id']}.json", old)
         existing.append(proposal)
-        batch.append(proposal)
         written.append(candidate["id"])
     return written
 
@@ -738,7 +757,6 @@ def _on_accept(world_path: Path, proposal: dict[str, Any]) -> None:
         ("supporting_assertion_ids", "assertions", False),
         ("supporting_evidence_ids", "evidence", False),
     )
-    cited = 0
     for key, folder, required in checks:
         ids = body.get(key, [])
         if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
@@ -748,10 +766,14 @@ def _on_accept(world_path: Path, proposal: dict[str, Any]) -> None:
         missing = sorted(set(ids) - _record_ids(world_path, folder))
         if missing:
             raise ValueError(f"{key} references missing records: {missing}")
-        if key != "member_entity_ids":
-            cited += len(ids)
-    if not cited:
-        raise ValueError("construct must cite supporting relationship, assertion, or evidence ids")
+    evidence_ids = proposal.get("evidence_ids", [])
+    if not isinstance(evidence_ids, list) or not all(isinstance(i, str) for i in evidence_ids):
+        raise ValueError("evidence_ids must be a list of strings")
+    if not body.get("supporting_evidence_ids") or not evidence_ids:
+        raise ValueError("construct must cite at least one existing evidence id (evidence_ids and body evidence)")
+    missing = sorted(set(evidence_ids) - _record_ids(world_path, "evidence"))
+    if missing:
+        raise ValueError(f"evidence_ids references missing records: {missing}")
     body["acceptance"] = {
         "accepted_at": utc_now(),
         "proposal_id": proposal["id"],

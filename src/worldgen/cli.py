@@ -6,12 +6,14 @@ from pathlib import Path
 
 import click
 
+from .characterize import get_world_definition, propose_characterization  # importing registers the acceptance handler
 from .contracts import validate_world
 from .indexer import rebuild_index
 from .ingest import ingest_source
 from .models import resolve_model_config
 from .proposals import generate_domain_proposals
 from .recipes import compose_workflow, list_execution_history, recipe_catalog_by_id, run_recipe
+from .review import accept_proposal, reject_proposal
 from .world import init_world
 
 
@@ -144,12 +146,101 @@ def explore_cmd(path: str, view: str) -> None:
     _print_query_rows(path, view)
 
 
-@main.command("review")
+class _ReviewGroup(click.Group):
+    """Review group that keeps the legacy ``review WORLD TOPIC`` form working as ``review show WORLD TOPIC``."""
+
+    def resolve_command(self, ctx: click.Context, args: list[str]):
+        if args and args[0] not in self.commands and not args[0].startswith("-"):
+            return "show", self.commands["show"], list(args)
+        return super().resolve_command(ctx, args)
+
+
+@main.group("review", cls=_ReviewGroup)
+def review() -> None:
+    """Review proposals and conflicts: show, accept, reject."""
+
+
+@review.command("show")
 @click.argument("path")
 @click.argument("topic", type=click.Choice(["proposals", "conflicts"]))
-def review_cmd(path: str, topic: str) -> None:
-    """Review proposals or conflicting assertions."""
+def review_show(path: str, topic: str) -> None:
+    """Review proposals or conflicting assertions (also: worldgen review WORLD TOPIC)."""
     _print_query_rows(path, topic)
+
+
+def _decide_cli(decide, path: str, proposal_id: str, note: str | None) -> None:
+    try:
+        proposal = decide(Path(path), proposal_id, decision_note=note)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps({"proposal_id": proposal["id"], "status": proposal["status"]}, sort_keys=True))
+
+
+@review.command("accept")
+@click.argument("path")
+@click.argument("proposal_id")
+@click.option("--note", default=None, help="Optional decision note recorded with the proposal.")
+def review_accept(path: str, proposal_id: str, note: str | None) -> None:
+    """Accept a proposed record, applying its acceptance side effects."""
+    _decide_cli(accept_proposal, path, proposal_id, note)
+
+
+@review.command("reject")
+@click.argument("path")
+@click.argument("proposal_id")
+@click.option("--note", default=None, help="Optional decision note recorded with the proposal.")
+def review_reject(path: str, proposal_id: str, note: str | None) -> None:
+    """Reject a proposed record without applying it."""
+    _decide_cli(reject_proposal, path, proposal_id, note)
+
+
+@main.command("characterize")
+@click.argument("path")
+@click.option(
+    "--answers-json",
+    "answers_json",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False),
+    help="JSON file containing the characterization answers object.",
+)
+@click.option("--model", default=None, envvar="WORLDGEN_MODEL", help="Optional LiteLLM model to refine wording.")
+@click.option(
+    "--model-api-base",
+    default=None,
+    envvar="WORLDGEN_MODEL_API_BASE",
+    help="API base for the model, such as an Ollama server. Falls back to OLLAMA_API_BASE.",
+)
+@click.option("--accept", "accept", is_flag=True, help="Accept the proposal immediately after creating it.")
+def characterize_cmd(path: str, answers_json: str, model: str | None, model_api_base: str | None, accept: bool) -> None:
+    """Propose a World characterization from guided answers."""
+    try:
+        answers = json.loads(Path(answers_json).read_text(encoding="utf-8"))
+        if not isinstance(answers, dict):
+            raise click.ClickException("answers-json must contain an object")
+        proposal_id = propose_characterization(Path(path), answers, model=resolve_model_config(model, model_api_base))
+        status = "proposed"
+        if accept:
+            status = accept_proposal(Path(path), proposal_id)["status"]
+    except json.JSONDecodeError as exc:
+        raise click.ClickException(f"invalid answers-json: {exc}") from exc
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps({"proposal_id": proposal_id, "status": status}, sort_keys=True))
+
+
+@main.group("definition")
+def definition() -> None:
+    """Inspect the accepted World definition."""
+
+
+@definition.command("show")
+@click.argument("path")
+def definition_show(path: str) -> None:
+    """Print the accepted World definition."""
+    found = get_world_definition(Path(path))
+    if found is None:
+        raise click.ClickException("no accepted world definition; run `worldgen characterize` then accept it")
+    click.echo(json.dumps(found, indent=2, sort_keys=True))
 
 
 @main.group("recipe")

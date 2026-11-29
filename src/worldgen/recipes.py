@@ -4,6 +4,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from .characterize import propose_characterization  # importing registers the acceptance handler
 from .ingest import ingest_source
 from .models import ModelConfig
 from .proposals import generate_domain_proposals
@@ -54,6 +55,47 @@ def initial_recipe_catalog() -> list[dict[str, Any]]:
             "reproducibility": {
                 "deterministic": True,
                 "notes": "Given identical world.json baseline and identical inputs, output is deterministic.",
+            },
+            "depends_on": [],
+        },
+        {
+            "id": "characterize-world",
+            "version": "1.0.0",
+            "name": "Characterize World",
+            "purpose": "Capture what this World is for, its scope, boundaries, terminology, and agent constraints as a reviewable proposal.",
+            "implementation_status": "implemented",
+            "inputs": {
+                "required": ["answers"],
+                "optional": ["model", "model_api_base"],
+            },
+            "prerequisites": ["world package initialized"],
+            "outputs": ["world_characterization Proposal (status proposed)"],
+            "applicable_record_kinds": ["World", "Proposal"],
+            "deterministic_operations": [
+                "validate and normalize user answers",
+                "map answers to a definition body",
+                "write a proposal record",
+            ],
+            "model_assisted_operations": [
+                "optional LiteLLM rewording of user-supplied answers (no new facts, terms, or items)",
+            ],
+            "validation_requirements": ["definition body passes characterization schema validation"],
+            "evidence_and_provenance_requirements": [
+                "record answered fields and proposal id in definition provenance",
+                "record model metadata when a model refined the wording",
+            ],
+            "side_effects_and_mutations": [
+                "writes a proposal under proposals/",
+                "does not modify world.json; acceptance is a separate human-governed step",
+            ],
+            "human_review_requirements": {
+                "automatic_acceptance": [],
+                "requires_human_review": ["the proposed world definition"],
+            },
+            "execution_metadata_requirements": ["execution id", "input snapshot", "model metadata when used"],
+            "reproducibility": {
+                "deterministic": True,
+                "notes": "Deterministic for identical answers without a model; optional model refinement is recorded in provenance.",
             },
             "depends_on": [],
         },
@@ -406,6 +448,10 @@ def ensure_recipe_catalog(world_path: Path) -> None:
         path = definitions_dir / filename
         if not path.exists():
             write_json(path, definition)
+        elif definition["implementation_status"] == "implemented":
+            # Promote recipes that were planned on disk; never clobber implemented definitions.
+            if read_json(path).get("implementation_status") == "planned":
+                write_json(path, definition)
 
 
 def validate_recipe_catalog(world_path: Path) -> list[str]:
@@ -525,11 +571,26 @@ def _run_discover_domains(world_path: Path, _inputs: dict[str, Any]) -> dict[str
     return {"proposal_ids": proposal_ids}
 
 
+def _run_characterize_world(world_path: Path, inputs: dict[str, Any]) -> dict[str, Any]:
+    answers = inputs["answers"]
+    if not isinstance(answers, dict):
+        raise ValueError("answers must be an object")
+    model = None
+    if inputs.get("model"):
+        api_base = str(inputs.get("model_api_base") or "").strip() or None
+        model = ModelConfig(model=str(inputs["model"]), api_base=api_base)
+        inputs["model_metadata"] = {"provider": "litellm", "model": model.model, "api_base": model.api_base}
+    proposal_id = propose_characterization(world_path, answers, model=model)
+    return {"proposal_id": proposal_id}
+
+
 def _run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any]) -> dict[str, Any]:
     if recipe_id == "seed-foundation":
         return _run_seed_foundation(world_path, inputs)
     if recipe_id == "ingest-source":
         return _run_ingest_source(world_path, inputs)
+    if recipe_id == "characterize-world":
+        return _run_characterize_world(world_path, inputs)
     if recipe_id == "discover-domains":
         return _run_discover_domains(world_path, inputs)
     raise ValueError(f"recipe not implemented: {recipe_id}")

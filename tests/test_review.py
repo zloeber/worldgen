@@ -99,6 +99,7 @@ def test_registered_handler_called_on_accept_only(tmp_path: Path) -> None:
     def handler(world_path: Path, proposal: dict) -> None:
         calls.append((world_path, proposal["id"]))
 
+    previous = review._ACCEPTANCE_HANDLERS.get("world_characterization")
     review.register_acceptance_handler("world_characterization", handler)
     try:
         pid = _write_proposal(world, "world_characterization", {})
@@ -110,6 +111,8 @@ def test_registered_handler_called_on_accept_only(tmp_path: Path) -> None:
         assert calls == [(world, pid)]
     finally:
         review._ACCEPTANCE_HANDLERS.pop("world_characterization", None)
+        if previous is not None:
+            review._ACCEPTANCE_HANDLERS["world_characterization"] = previous
 
 
 def test_failing_handler_leaves_proposal_unchanged(tmp_path: Path) -> None:

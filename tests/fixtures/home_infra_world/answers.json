@@ -1,0 +1,14 @@
+{
+  "purpose": "Model my home lab so an agent can help me troubleshoot and administer it",
+  "scope": "Proxmox host, media and home automation services, NAS storage, DNS, and the home network",
+  "boundaries": ["No work or employer systems", "Credentials are referenced by name, never stored"],
+  "intended_uses": ["Explain what breaks when a host goes down", "Restore a service from backup"],
+  "terminology": [
+    {"term": "NAS", "aliases": ["storage box"], "definition": "Network attached storage holding media and backups"},
+    {"term": "Proxmox", "aliases": ["pve"]}
+  ],
+  "source_expectations": ["Inventory exports", "Runbook notes"],
+  "agent_constraints": ["Never reboot the NAS without asking", "Do not read or print credentials"],
+  "assumptions": ["Inventory export is current as of the last review"],
+  "open_questions": ["Is the weekly backup schedule still in use?"]
+}

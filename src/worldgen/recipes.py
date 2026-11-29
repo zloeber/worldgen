@@ -4,9 +4,13 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from .characterize import propose_characterization  # importing registers the acceptance handler
+from .constructs import propose_constructs  # importing registers the acceptance handler
+from .context import compile_context
 from .ingest import ingest_source
 from .models import ModelConfig
 from .proposals import generate_domain_proposals
+from .templates import propose_template_application  # importing registers the acceptance handler
 from .utils import read_json, stable_id, utc_now, write_json
 
 RECIPE_CONTRACT_VERSION = "1.0.0"
@@ -54,6 +58,88 @@ def initial_recipe_catalog() -> list[dict[str, Any]]:
             "reproducibility": {
                 "deterministic": True,
                 "notes": "Given identical world.json baseline and identical inputs, output is deterministic.",
+            },
+            "depends_on": [],
+        },
+        {
+            "id": "characterize-world",
+            "version": "1.0.0",
+            "name": "Characterize World",
+            "purpose": "Capture what this World is for, its scope, boundaries, terminology, and agent constraints as a reviewable proposal.",
+            "implementation_status": "implemented",
+            "inputs": {
+                "required": ["answers"],
+                "optional": ["model", "model_api_base"],
+            },
+            "prerequisites": ["world package initialized"],
+            "outputs": ["world_characterization Proposal (status proposed)"],
+            "applicable_record_kinds": ["World", "Proposal"],
+            "deterministic_operations": [
+                "validate and normalize user answers",
+                "map answers to a definition body",
+                "write a proposal record",
+            ],
+            "model_assisted_operations": [
+                "optional LiteLLM rewording of user-supplied answers (no new facts, terms, or items)",
+            ],
+            "validation_requirements": ["definition body passes characterization schema validation"],
+            "evidence_and_provenance_requirements": [
+                "record answered fields and proposal id in definition provenance",
+                "record model metadata when a model refined the wording",
+            ],
+            "side_effects_and_mutations": [
+                "writes a proposal under proposals/",
+                "does not modify world.json; acceptance is a separate human-governed step",
+            ],
+            "human_review_requirements": {
+                "automatic_acceptance": [],
+                "requires_human_review": ["the proposed world definition"],
+            },
+            "execution_metadata_requirements": ["execution id", "input snapshot", "model metadata when used"],
+            "reproducibility": {
+                "deterministic": True,
+                "notes": "Deterministic for identical answers without a model; optional model refinement is recorded in provenance.",
+            },
+            "depends_on": [],
+        },
+        {
+            "id": "apply-template",
+            "version": "1.0.0",
+            "name": "Apply template",
+            "purpose": "Propose applying a reusable World template's suggested concepts, relationship types, and characterization questions as a reviewable proposal.",
+            "implementation_status": "implemented",
+            "inputs": {
+                "required": ["template_id"],
+                "optional": ["version", "accepted_contribution_keys"],
+            },
+            "prerequisites": ["world package initialized", "template available in bundled or world templates/"],
+            "outputs": ["template_application Proposal (status proposed)"],
+            "applicable_record_kinds": ["World", "Proposal"],
+            "deterministic_operations": [
+                "resolve template by id and version (highest version when omitted)",
+                "hash template content for provenance",
+                "write a proposal with proposed and selected contributions",
+            ],
+            "model_assisted_operations": [],
+            "validation_requirements": [
+                "template passes template validation",
+                "contribution keys are known suggestion fields",
+            ],
+            "evidence_and_provenance_requirements": [
+                "record template id, version, source, path, and content hash in the proposal",
+            ],
+            "side_effects_and_mutations": [
+                "writes a proposal under proposals/",
+                "does not modify world.json; acceptance is a separate human-governed step",
+            ],
+            "human_review_requirements": {
+                "automatic_acceptance": [],
+                "requires_human_review": ["the template application and its selected contributions"],
+            },
+            "execution_metadata_requirements": ["execution id", "input snapshot"],
+            "reproducibility": {
+                "deterministic": True,
+                "notes": "Deterministic for identical template content and inputs.",
             },
             "depends_on": [],
         },
@@ -268,6 +354,47 @@ def initial_recipe_catalog() -> list[dict[str, Any]]:
             "depends_on": ["ingest-source"],
         },
         {
+            "id": "discover-constructs",
+            "version": "1.0.0",
+            "name": "Discover constructs",
+            "purpose": "Propose evidence-backed semantic constructs (capabilities, systems, concerns, processes) that group existing entities, with overlapping memberships and explicit uncertainty.",
+            "implementation_status": "implemented",
+            "inputs": {"required": [], "optional": ["model", "model_api_base", "max_constructs"]},
+            "prerequisites": ["entities, relationships, assertions, and evidence exist from ingestion"],
+            "outputs": ["semantic_construct Proposals (status proposed)"],
+            "applicable_record_kinds": ["Entity", "Relationship", "Assertion", "Evidence", "Proposal"],
+            "deterministic_operations": [
+                "derive candidate groupings from explicit relationships, shared assertions, co-occurrence, and label terms",
+                "drop members that lack supporting evidence",
+                "skip duplicates and supersede constructs whose membership materially changed",
+            ],
+            "model_assisted_operations": [
+                "optional LiteLLM proposal of higher-level groupings, schema-validated against existing records",
+            ],
+            "validation_requirements": [
+                "every construct cites existing relationship, assertion, or evidence records",
+                "model output naming unknown or unrelated records is rejected",
+            ],
+            "evidence_and_provenance_requirements": [
+                "per-member supporting relationship, assertion, and evidence ids",
+                "record discovery method, basis, and model metadata when a model proposed the construct",
+            ],
+            "side_effects_and_mutations": [
+                "writes semantic_construct proposals under proposals/",
+                "never creates entities, relationships, or assertions; may mark older construct proposals superseded",
+            ],
+            "human_review_requirements": {
+                "automatic_acceptance": [],
+                "requires_human_review": ["semantic construct interpretations"],
+            },
+            "execution_metadata_requirements": ["execution id", "input snapshot", "model metadata when used"],
+            "reproducibility": {
+                "deterministic": True,
+                "notes": "Deterministic without a model; optional model suggestions are validated and recorded per construct.",
+            },
+            "depends_on": ["ingest-source"],
+        },
+        {
             "id": "identify-gaps",
             "version": "1.0.0",
             "name": "Identify gaps",
@@ -298,26 +425,41 @@ def initial_recipe_catalog() -> list[dict[str, Any]]:
             "version": "1.0.0",
             "name": "Compile context",
             "purpose": "Produce a bounded, purpose-driven context including evidence, uncertainty, and inclusion rationale.",
-            "implementation_status": "planned",
-            "inputs": {"required": ["purpose"], "optional": ["entity_scope", "assertion_scope"]},
-            "prerequisites": ["records exist relevant to requested purpose"],
-            "outputs": ["Context records"],
-            "applicable_record_kinds": ["Context", "Entity", "Assertion", "Evidence"],
-            "deterministic_operations": ["filter and package selected records"],
-            "model_assisted_operations": ["summarize rationale and uncertainty"],
-            "validation_requirements": ["context includes referenced entity/assertion ids"],
-            "evidence_and_provenance_requirements": ["include evidence links and selection rationale"],
-            "side_effects_and_mutations": ["writes Context records"],
+            "implementation_status": "implemented",
+            "inputs": {"required": ["purpose"], "optional": ["entity_ids", "max_entities", "max_assertions"]},
+            "prerequisites": ["world package initialized"],
+            "outputs": ["Context record (contexts/<id>.json)", "agent-facing Markdown (contexts/<id>.md)"],
+            "applicable_record_kinds": ["Context", "Entity", "Assertion", "Relationship", "Evidence"],
+            "deterministic_operations": [
+                "select entities by explicit refs, task terms, and graph proximity (explicit relationships preferred)",
+                "include accepted constructs relevant to the purpose",
+                "apply entity and assertion size limits and record what they omitted",
+                "render stable JSON and Markdown",
+            ],
+            "model_assisted_operations": [],
+            "validation_requirements": [
+                "context passes Context contract validation",
+                "context includes referenced entity/assertion ids that exist",
+            ],
+            "evidence_and_provenance_requirements": [
+                "include evidence links, source ids, and a selection reason for every included record",
+                "preserve status, interpretation level, confidence, temporal fields, and conflicts",
+                "include world definition orientation and agent constraints when accepted",
+            ],
+            "side_effects_and_mutations": [
+                "writes contexts/<id>.json and contexts/<id>.md",
+                "does not modify canonical records",
+            ],
             "human_review_requirements": {
                 "automatic_acceptance": ["deterministic context bundles"],
-                "requires_human_review": ["model-generated synthesis text"],
+                "requires_human_review": [],
             },
-            "execution_metadata_requirements": ["record inclusion criteria and prompt metadata when used"],
+            "execution_metadata_requirements": ["execution id", "input snapshot", "limits and state fingerprint"],
             "reproducibility": {
-                "deterministic": False,
-                "notes": "Selection can be deterministic; narrative synthesis can vary.",
+                "deterministic": True,
+                "notes": "Identical world state, purpose, entity refs, and limits compile to identical JSON and Markdown.",
             },
-            "depends_on": ["ingest-source", "reconcile-claims"],
+            "depends_on": ["ingest-source"],
         },
         {
             "id": "evaluate-world",
@@ -406,6 +548,10 @@ def ensure_recipe_catalog(world_path: Path) -> None:
         path = definitions_dir / filename
         if not path.exists():
             write_json(path, definition)
+        elif definition["implementation_status"] == "implemented":
+            # Promote recipes that were planned on disk; never clobber implemented definitions.
+            if read_json(path).get("implementation_status") == "planned":
+                write_json(path, definition)
 
 
 def validate_recipe_catalog(world_path: Path) -> list[str]:
@@ -525,13 +671,84 @@ def _run_discover_domains(world_path: Path, _inputs: dict[str, Any]) -> dict[str
     return {"proposal_ids": proposal_ids}
 
 
+def _run_discover_constructs(world_path: Path, inputs: dict[str, Any]) -> dict[str, Any]:
+    max_constructs = inputs.get("max_constructs", 10)
+    if isinstance(max_constructs, bool) or not isinstance(max_constructs, int) or max_constructs < 1:
+        raise ValueError("max_constructs must be a positive integer")
+    model = None
+    if inputs.get("model"):
+        api_base = str(inputs.get("model_api_base") or "").strip() or None
+        model = ModelConfig(model=str(inputs["model"]), api_base=api_base)
+        inputs["model_metadata"] = {"provider": "litellm", "model": model.model, "api_base": model.api_base}
+    proposal_ids = propose_constructs(world_path, model=model, max_constructs=max_constructs)
+    return {"proposal_ids": proposal_ids}
+
+
+def _run_characterize_world(world_path: Path, inputs: dict[str, Any]) -> dict[str, Any]:
+    answers = inputs["answers"]
+    if not isinstance(answers, dict):
+        raise ValueError("answers must be an object")
+    model = None
+    if inputs.get("model"):
+        api_base = str(inputs.get("model_api_base") or "").strip() or None
+        model = ModelConfig(model=str(inputs["model"]), api_base=api_base)
+        inputs["model_metadata"] = {"provider": "litellm", "model": model.model, "api_base": model.api_base}
+    proposal_id = propose_characterization(world_path, answers, model=model)
+    return {"proposal_id": proposal_id}
+
+
+def _run_apply_template(world_path: Path, inputs: dict[str, Any]) -> dict[str, Any]:
+    template_id = inputs["template_id"]
+    if not isinstance(template_id, str) or not template_id:
+        raise ValueError("template_id must be a non-empty string")
+    version = inputs.get("version")
+    if version is not None and (not isinstance(version, str) or not version):
+        raise ValueError("version must be a non-empty string")
+    keys = inputs.get("accepted_contribution_keys")
+    if keys is not None and (not isinstance(keys, list) or not all(isinstance(key, str) for key in keys)):
+        raise ValueError("accepted_contribution_keys must be a list of strings")
+    proposal_id = propose_template_application(world_path, template_id, version, accepted_contribution_keys=keys)
+    return {"proposal_id": proposal_id}
+
+
+def _run_compile_context(world_path: Path, inputs: dict[str, Any]) -> dict[str, Any]:
+    purpose = inputs["purpose"]
+    if not isinstance(purpose, str) or not purpose.strip():
+        raise ValueError("purpose must be a non-empty string")
+    entity_ids = inputs.get("entity_ids")
+    if entity_ids is not None and (not isinstance(entity_ids, list) or not all(isinstance(i, str) for i in entity_ids)):
+        raise ValueError("entity_ids must be a list of strings")
+    limits = {name: inputs[name] for name in ("max_entities", "max_assertions") if name in inputs}
+    context = compile_context(world_path, purpose, entity_ids=entity_ids, **limits)
+    return {
+        "context_id": context["id"],
+        "context_path": f"contexts/{context['id']}.json",
+        "markdown_path": context["markdown_path"],
+        "counts": {
+            "entities": len(context["entity_ids"]),
+            "assertions": len(context["assertion_ids"]),
+            "relationships": len(context["relationship_ids"]),
+            "evidence": len(context["evidence_ids"]),
+            "constructs": len(context["construct_ids"]),
+        },
+    }
+
+
 def _run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any]) -> dict[str, Any]:
+    if recipe_id == "compile-context":
+        return _run_compile_context(world_path, inputs)
     if recipe_id == "seed-foundation":
         return _run_seed_foundation(world_path, inputs)
     if recipe_id == "ingest-source":
         return _run_ingest_source(world_path, inputs)
+    if recipe_id == "characterize-world":
+        return _run_characterize_world(world_path, inputs)
+    if recipe_id == "apply-template":
+        return _run_apply_template(world_path, inputs)
     if recipe_id == "discover-domains":
         return _run_discover_domains(world_path, inputs)
+    if recipe_id == "discover-constructs":
+        return _run_discover_constructs(world_path, inputs)
     raise ValueError(f"recipe not implemented: {recipe_id}")
 
 

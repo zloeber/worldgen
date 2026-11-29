@@ -1,0 +1,62 @@
+{
+  "world": {"name": "Home Lab", "description": "Synthetic home infrastructure used for characterization, construct, and context demos"},
+  "sources": [
+    {"id": "src-inventory", "source_type": "inventory_export", "display_name": "Home lab inventory", "origin": "fixture://home-infra/inventory"},
+    {"id": "src-runbook", "source_type": "notes", "display_name": "Sysadmin runbook", "origin": "fixture://home-infra/runbook"}
+  ],
+  "entities": [
+    {"id": "e-proxmox", "label": "Proxmox", "aliases": ["pve"]},
+    {"id": "e-plex", "label": "Plex"},
+    {"id": "e-homeassistant", "label": "Home Assistant", "aliases": ["HA"]},
+    {"id": "e-nas", "label": "NAS", "aliases": ["storage box"]},
+    {"id": "e-backup", "label": "Backup Job"},
+    {"id": "e-router", "label": "Router"},
+    {"id": "e-switch", "label": "Core Switch"},
+    {"id": "e-pihole", "label": "Pi-hole"},
+    {"id": "e-nginx", "label": "Nginx Proxy"},
+    {"id": "e-cert", "label": "TLS Certificate"},
+    {"id": "e-ups", "label": "UPS"}
+  ],
+  "observations": [
+    {"id": "obs-1", "source_id": "src-inventory", "source_reference": "inventory.csv:L2", "content": "Proxmox runs Plex and Home Assistant as guests"},
+    {"id": "obs-2", "source_id": "src-inventory", "source_reference": "inventory.csv:L3", "content": "Plex stores its media library on the NAS share"},
+    {"id": "obs-3", "source_id": "src-runbook", "source_reference": "runbook.md:L10", "content": "The Backup Job copies the NAS to the offsite bucket nightly at 02:00"},
+    {"id": "obs-4", "source_id": "src-runbook", "source_reference": "runbook.md:L14", "content": "Pi-hole resolves local DNS for Plex and Home Assistant"},
+    {"id": "obs-5", "source_id": "src-runbook", "source_reference": "runbook.md:L18", "content": "Nginx Proxy exposes Plex on 443 using the TLS Certificate"},
+    {"id": "obs-6", "source_id": "src-inventory", "source_reference": "inventory.csv:L8", "content": "Router connects to the Core Switch; Proxmox connects to the Core Switch"},
+    {"id": "obs-7", "source_id": "src-runbook", "source_reference": "runbook.md:L22", "content": "The UPS protects the NAS and the Core Switch"}
+  ],
+  "evidence": [
+    {"id": "ev-runs", "source_id": "src-inventory", "observation_id": "obs-1", "excerpt": "Proxmox runs Plex and Home Assistant as guests"},
+    {"id": "ev-media", "source_id": "src-inventory", "observation_id": "obs-2", "excerpt": "Plex stores its media library on the NAS share"},
+    {"id": "ev-backup", "source_id": "src-runbook", "observation_id": "obs-3", "excerpt": "The Backup Job copies the NAS to the offsite bucket nightly at 02:00"},
+    {"id": "ev-dns", "source_id": "src-runbook", "observation_id": "obs-4", "excerpt": "Pi-hole resolves local DNS for Plex and Home Assistant"},
+    {"id": "ev-proxy", "source_id": "src-runbook", "observation_id": "obs-5", "excerpt": "Nginx Proxy exposes Plex on 443 using the TLS Certificate"},
+    {"id": "ev-net", "source_id": "src-inventory", "observation_id": "obs-6", "excerpt": "Router connects to the Core Switch; Proxmox connects to the Core Switch"},
+    {"id": "ev-ups", "source_id": "src-runbook", "observation_id": "obs-7", "excerpt": "The UPS protects the NAS and the Core Switch"},
+    {"id": "ev-backup-old", "source_id": "src-inventory", "observation_id": "obs-2", "excerpt": "Backup Job last ran weekly"}
+  ],
+  "relationships": [
+    {"id": "r-plex-proxmox", "from": "e-plex", "to": "e-proxmox", "type": "runs_on", "basis": "explicit", "evidence": ["ev-runs"]},
+    {"id": "r-ha-proxmox", "from": "e-homeassistant", "to": "e-proxmox", "type": "runs_on", "basis": "explicit", "evidence": ["ev-runs"]},
+    {"id": "r-plex-nas", "from": "e-plex", "to": "e-nas", "type": "depends_on", "basis": "explicit", "evidence": ["ev-media"]},
+    {"id": "r-nas-backup", "from": "e-nas", "to": "e-backup", "type": "backed_up_by", "basis": "explicit", "evidence": ["ev-backup"]},
+    {"id": "r-plex-dns", "from": "e-plex", "to": "e-pihole", "type": "resolves_via", "basis": "explicit", "evidence": ["ev-dns"]},
+    {"id": "r-ha-dns", "from": "e-homeassistant", "to": "e-pihole", "type": "resolves_via", "basis": "explicit", "evidence": ["ev-dns"]},
+    {"id": "r-plex-nginx", "from": "e-plex", "to": "e-nginx", "type": "exposed_via", "basis": "explicit", "evidence": ["ev-proxy"]},
+    {"id": "r-nginx-cert", "from": "e-nginx", "to": "e-cert", "type": "depends_on", "basis": "explicit", "evidence": ["ev-proxy"]},
+    {"id": "r-router-switch", "from": "e-router", "to": "e-switch", "type": "connected_to", "basis": "explicit", "evidence": ["ev-net"]},
+    {"id": "r-proxmox-switch", "from": "e-proxmox", "to": "e-switch", "type": "connected_to", "basis": "explicit", "evidence": ["ev-net"]},
+    {"id": "r-ups-nas", "from": "e-ups", "to": "e-nas", "type": "protects", "basis": "explicit", "evidence": ["ev-ups"]},
+    {"id": "r-ups-switch", "from": "e-ups", "to": "e-switch", "type": "protects", "basis": "explicit", "evidence": ["ev-ups"]},
+    {"id": "r-backup-proxmox-co", "from": "e-backup", "to": "e-proxmox", "type": "co_mentioned", "basis": "co_occurrence", "evidence": ["ev-backup"]}
+  ],
+  "assertions": [
+    {"id": "a-nas-storage", "subject": "e-nas", "predicate": "is", "object": "primary storage", "evidence": ["ev-media"], "source_id": "src-inventory"},
+    {"id": "a-backup-storage", "subject": "e-backup", "predicate": "is", "object": "primary storage", "evidence": ["ev-backup"], "source_id": "src-runbook"},
+    {"id": "a-backup-nightly", "subject": "e-backup", "predicate": "is", "object": "nightly", "evidence": ["ev-backup"], "source_id": "src-runbook", "status": "conflicting", "conflicts_with": ["a-backup-weekly"], "confidence": 0.7},
+    {"id": "a-backup-weekly", "subject": "e-backup", "predicate": "is", "object": "weekly", "evidence": ["ev-backup-old"], "source_id": "src-inventory", "status": "conflicting", "conflicts_with": ["a-backup-nightly"], "confidence": 0.4, "valid_until": "2026-06-01T00:00:00Z"},
+    {"id": "a-plex-media", "subject": "e-plex", "predicate": "is", "object": "media server", "evidence": ["ev-media"], "source_id": "src-inventory", "status": "accepted", "interpretation_level": "accepted"},
+    {"id": "a-pihole-dns", "subject": "e-pihole", "predicate": "is", "object": "DNS resolver", "evidence": ["ev-dns"], "source_id": "src-runbook"}
+  ]
+}

@@ -6,12 +6,17 @@ from pathlib import Path
 
 import click
 
+from . import constructs as _constructs  # noqa: F401  importing registers the semantic_construct acceptance handler
+from . import context as _context
+from . import templates as _templates  # noqa: F401  importing registers the template_application acceptance handler
+from .characterize import get_world_definition, propose_characterization  # importing registers the acceptance handler
 from .contracts import validate_world
 from .indexer import rebuild_index
 from .ingest import ingest_source
 from .models import resolve_model_config
 from .proposals import generate_domain_proposals
 from .recipes import compose_workflow, list_execution_history, recipe_catalog_by_id, run_recipe
+from .review import accept_proposal, reject_proposal
 from .world import init_world
 
 
@@ -144,12 +149,301 @@ def explore_cmd(path: str, view: str) -> None:
     _print_query_rows(path, view)
 
 
-@main.command("review")
+class _ReviewGroup(click.Group):
+    """Review group that keeps the legacy ``review WORLD TOPIC`` form working as ``review show WORLD TOPIC``."""
+
+    def resolve_command(self, ctx: click.Context, args: list[str]):
+        if args and args[0] not in self.commands and not args[0].startswith("-"):
+            return "show", self.commands["show"], list(args)
+        return super().resolve_command(ctx, args)
+
+
+@main.group("review", cls=_ReviewGroup)
+def review() -> None:
+    """Review proposals and conflicts: show, accept, reject."""
+
+
+@review.command("show")
 @click.argument("path")
 @click.argument("topic", type=click.Choice(["proposals", "conflicts"]))
-def review_cmd(path: str, topic: str) -> None:
-    """Review proposals or conflicting assertions."""
+def review_show(path: str, topic: str) -> None:
+    """Review proposals or conflicting assertions (also: worldgen review WORLD TOPIC)."""
     _print_query_rows(path, topic)
+
+
+def _decide_cli(decide, path: str, proposal_id: str, note: str | None) -> None:
+    try:
+        proposal = decide(Path(path), proposal_id, decision_note=note)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps({"proposal_id": proposal["id"], "status": proposal["status"]}, sort_keys=True))
+
+
+@review.command("accept")
+@click.argument("path")
+@click.argument("proposal_id")
+@click.option("--note", default=None, help="Optional decision note recorded with the proposal.")
+def review_accept(path: str, proposal_id: str, note: str | None) -> None:
+    """Accept a proposed record, applying its acceptance side effects."""
+    _decide_cli(accept_proposal, path, proposal_id, note)
+
+
+@review.command("reject")
+@click.argument("path")
+@click.argument("proposal_id")
+@click.option("--note", default=None, help="Optional decision note recorded with the proposal.")
+def review_reject(path: str, proposal_id: str, note: str | None) -> None:
+    """Reject a proposed record without applying it."""
+    _decide_cli(reject_proposal, path, proposal_id, note)
+
+
+@main.command("characterize")
+@click.argument("path")
+@click.option(
+    "--answers-json",
+    "answers_json",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False),
+    help="JSON file containing the characterization answers object.",
+)
+@click.option("--model", default=None, envvar="WORLDGEN_MODEL", help="Optional LiteLLM model to refine wording.")
+@click.option(
+    "--model-api-base",
+    default=None,
+    envvar="WORLDGEN_MODEL_API_BASE",
+    help="API base for the model, such as an Ollama server. Falls back to OLLAMA_API_BASE.",
+)
+@click.option("--accept", "accept", is_flag=True, help="Accept the proposal immediately after creating it.")
+def characterize_cmd(path: str, answers_json: str, model: str | None, model_api_base: str | None, accept: bool) -> None:
+    """Propose a World characterization from guided answers."""
+    try:
+        answers = json.loads(Path(answers_json).read_text(encoding="utf-8"))
+        if not isinstance(answers, dict):
+            raise click.ClickException("answers-json must contain an object")
+        proposal_id = propose_characterization(Path(path), answers, model=resolve_model_config(model, model_api_base))
+        status = "proposed"
+        if accept:
+            status = accept_proposal(Path(path), proposal_id)["status"]
+    except json.JSONDecodeError as exc:
+        raise click.ClickException(f"invalid answers-json: {exc}") from exc
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps({"proposal_id": proposal_id, "status": status}, sort_keys=True))
+
+
+@main.group("definition")
+def definition() -> None:
+    """Inspect the accepted World definition."""
+
+
+@definition.command("show")
+@click.argument("path")
+def definition_show(path: str) -> None:
+    """Print the accepted World definition."""
+    found = get_world_definition(Path(path))
+    if found is None:
+        raise click.ClickException("no accepted world definition; run `worldgen characterize` then accept it")
+    click.echo(json.dumps(found, indent=2, sort_keys=True))
+
+
+@main.group("template")
+def template() -> None:
+    """List, show, and apply World templates."""
+
+
+@template.command("list")
+@click.argument("path")
+def template_list(path: str) -> None:
+    """List available templates (bundled and world-local)."""
+    click.echo(json.dumps(_templates.list_templates(Path(path)), indent=2, sort_keys=True))
+
+
+@template.command("show")
+@click.argument("path")
+@click.argument("template_id")
+@click.option("--version", default=None, help="Template version. Defaults to the highest available.")
+def template_show(path: str, template_id: str, version: str | None) -> None:
+    """Print a template with its resolution details."""
+    try:
+        found = _templates.load_template(Path(path), template_id, version)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(found, indent=2, sort_keys=True))
+
+
+@template.command("apply")
+@click.argument("path")
+@click.argument("template_id")
+@click.option("--version", default=None, help="Template version. Defaults to the highest available.")
+@click.option(
+    "--contribution-key",
+    "contribution_keys",
+    multiple=True,
+    help="Contribution field to accept (repeatable). Defaults to all fields.",
+)
+@click.option("--accept", "accept", is_flag=True, help="Accept the proposal immediately after creating it.")
+def template_apply(
+    path: str, template_id: str, version: str | None, contribution_keys: tuple[str, ...], accept: bool
+) -> None:
+    """Propose applying a template to a World."""
+    try:
+        proposal_id = _templates.propose_template_application(
+            Path(path),
+            template_id,
+            version,
+            accepted_contribution_keys=list(contribution_keys) or None,
+        )
+        status = "proposed"
+        if accept:
+            status = accept_proposal(Path(path), proposal_id)["status"]
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps({"proposal_id": proposal_id, "status": status}, sort_keys=True))
+
+
+@main.group("constructs")
+def constructs_group() -> None:
+    """Discover, list, and show semantic constructs (proposals of groupings over existing entities)."""
+
+
+@constructs_group.command("discover")
+@click.argument("path")
+@click.option("--max-constructs", default=10, show_default=True, type=click.IntRange(min=1), help="Max new proposals.")
+@click.option("--model", default=None, envvar="WORLDGEN_MODEL", help="Optional LiteLLM model, such as ollama/llama3.1.")
+@click.option(
+    "--model-api-base",
+    default=None,
+    envvar="WORLDGEN_MODEL_API_BASE",
+    help="API base for the model, such as an Ollama server. Falls back to OLLAMA_API_BASE.",
+)
+def constructs_discover(path: str, max_constructs: int, model: str | None, model_api_base: str | None) -> None:
+    """Propose semantic constructs from the world. Never accepts them."""
+    try:
+        proposal_ids = _constructs.propose_constructs(
+            Path(path), model=resolve_model_config(model, model_api_base), max_constructs=max_constructs
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps({"proposal_ids": proposal_ids}, sort_keys=True))
+
+
+@constructs_group.command("list")
+@click.argument("path")
+@click.option(
+    "--status",
+    default=None,
+    type=click.Choice(["proposed", "accepted", "rejected", "superseded"]),
+    help="Only constructs with this status.",
+)
+def constructs_list(path: str, status: str | None) -> None:
+    """List construct proposals."""
+    click.echo(json.dumps(_constructs.list_constructs(Path(path), status), indent=2, sort_keys=True))
+
+
+@constructs_group.command("show")
+@click.argument("path")
+@click.argument("construct_id")
+def constructs_show(path: str, construct_id: str) -> None:
+    """Print one construct proposal in full."""
+    try:
+        found = _constructs.get_construct(Path(path), construct_id)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(found, indent=2, sort_keys=True))
+
+
+@main.group("context")
+def context_group() -> None:
+    """Compile and inspect purpose-driven Contexts for agents."""
+
+
+@context_group.command("compile")
+@click.argument("path")
+@click.argument("purpose")
+@click.option("--entity-id", "entity_ids", multiple=True, help="Entity id to always include (repeatable).")
+@click.option("--max-entities", default=_context.DEFAULT_MAX_ENTITIES, show_default=True, type=click.IntRange(min=1))
+@click.option(
+    "--max-assertions", default=_context.DEFAULT_MAX_ASSERTIONS, show_default=True, type=click.IntRange(min=1)
+)
+def context_compile(
+    path: str, purpose: str, entity_ids: tuple[str, ...], max_entities: int, max_assertions: int
+) -> None:
+    """Compile a Context for PURPOSE into contexts/<id>.json and contexts/<id>.md."""
+    try:
+        ctx = _context.compile_context(
+            Path(path),
+            purpose,
+            entity_ids=list(entity_ids) or None,
+            max_entities=max_entities,
+            max_assertions=max_assertions,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(
+        json.dumps(
+            {
+                "context_id": ctx["id"],
+                "context_path": f"contexts/{ctx['id']}.json",
+                "markdown_path": ctx["markdown_path"],
+                "counts": {
+                    "entities": len(ctx["entity_ids"]),
+                    "assertions": len(ctx["assertion_ids"]),
+                    "relationships": len(ctx["relationship_ids"]),
+                    "evidence": len(ctx["evidence_ids"]),
+                    "constructs": len(ctx["construct_ids"]),
+                },
+            },
+            sort_keys=True,
+        )
+    )
+
+
+@context_group.command("show")
+@click.argument("path")
+@click.argument("context_id")
+@click.option(
+    "--format",
+    "output_format",
+    default="summary",
+    show_default=True,
+    type=click.Choice(["summary", "json", "markdown"]),
+    help="summary: metadata and selection rationale; json: full record; markdown: agent-facing document.",
+)
+def context_show(path: str, context_id: str, output_format: str) -> None:
+    """Inspect a compiled Context."""
+    try:
+        ctx = _context.get_context(Path(path), context_id)
+        if output_format == "markdown":
+            click.echo(_context.get_context_markdown(Path(path), context_id), nl=False)
+            return
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    if output_format == "json":
+        click.echo(json.dumps(ctx, indent=2, sort_keys=True))
+        return
+    summary = {
+        key: ctx.get(key)
+        for key in (
+            "id",
+            "title",
+            "purpose",
+            "compilation",
+            "task_terms",
+            "excluded",
+            "missing_knowledge",
+            "epistemic_notes",
+            "selection_reasons",
+            "markdown_path",
+        )
+    }
+    summary["counts"] = {
+        "entities": len(ctx.get("entity_ids", [])),
+        "assertions": len(ctx.get("assertion_ids", [])),
+        "relationships": len(ctx.get("relationship_ids", [])),
+        "evidence": len(ctx.get("evidence_ids", [])),
+        "constructs": len(ctx.get("construct_ids", [])),
+    }
+    click.echo(json.dumps(summary, indent=2, sort_keys=True))
 
 
 @main.group("recipe")

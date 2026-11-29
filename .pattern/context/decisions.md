@@ -14,6 +14,9 @@
 - `docs/development/adr-0004-ci-and-semantic-release.md`  
   GitHub Actions for tests, lint, and security scans. Package versions come from git tags, and commit-subject prefixes choose the next semver tag.
 
+- `docs/development/adr-0005-characterization-constructs-and-context-contracts.md`  
+  Additive contracts: `world_characterization`, `template_application`, and `semantic_construct` proposal types, an optional `world.json` `definition` block, typed acceptance handlers, and deterministic Context compilation.
+
 ## Decision status notes
 
 - **Established implementation:** what is in `src/worldgen/` + tests.

@@ -10,7 +10,12 @@
 - `src/worldgen/indexer.py`: deterministic rebuild of derived SQLite index.
 - `src/worldgen/proposals.py`: deterministic proposal generation for organizational domains.
 - `src/worldgen/recipes.py`: recipe contract/catalog, dependency composition, execution lifecycle records.
-- `src/worldgen/cli.py`: Click CLI for init/ingest/validate/index/propose/explore/review and recipe commands. Ingest accepts an optional LiteLLM model and API base.
+- `src/worldgen/characterize.py`: guided answers to a `world_characterization` proposal; acceptance writes `world.json` `definition`.
+- `src/worldgen/templates.py` + `src/worldgen/bundled_templates/`: bundled/local template resolution (local overrides bundled), hashed `template_application` proposals.
+- `src/worldgen/constructs.py`: deterministic and optional model-assisted `semantic_construct` proposals; incremental and idempotent.
+- `src/worldgen/context.py`: deterministic `Context` compilation to `contexts/<id>.json` and `.md` from filesystem records.
+- `src/worldgen/review.py`: typed accept/reject; per-proposal-type acceptance handlers registered by the services above.
+- `src/worldgen/cli.py`: Click CLI for init/ingest/validate/index/propose/explore, review show/accept/reject, characterize/definition, template, constructs, context, and recipe commands. Ingest, characterize, and constructs accept an optional LiteLLM model and API base.
 
 ## Boundary notes
 
@@ -22,3 +27,5 @@
 
 - `tests/test_world_foundation.py`: world lifecycle, ingestion behavior, conflict/provenance, index, JSON-LD round-trip.
 - `tests/test_recipes.py`: recipe catalog, contract checks, composition, execution metadata and failure behavior.
+- `tests/test_characterize*.py`, `test_templates.py`, `test_template_cli.py`, `test_review.py`, `test_constructs*.py`, `test_context.py`: service, recipe, and CLI coverage for characterization, templates, review, constructs, and context.
+- `tests/home_infra.py` + `tests/fixtures/home_infra_world/`: offline home-infrastructure fixture builder; `tests/test_home_infra_e2e.py` runs characterize, template, constructs, and compile-context end to end with model calls blocked.

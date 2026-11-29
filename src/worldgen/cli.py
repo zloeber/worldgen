@@ -7,6 +7,7 @@ from pathlib import Path
 import click
 
 from . import constructs as _constructs  # noqa: F401  importing registers the semantic_construct acceptance handler
+from . import context as _context
 from . import templates as _templates  # noqa: F401  importing registers the template_application acceptance handler
 from .characterize import get_world_definition, propose_characterization  # importing registers the acceptance handler
 from .contracts import validate_world
@@ -349,6 +350,100 @@ def constructs_show(path: str, construct_id: str) -> None:
     except (FileNotFoundError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
     click.echo(json.dumps(found, indent=2, sort_keys=True))
+
+
+@main.group("context")
+def context_group() -> None:
+    """Compile and inspect purpose-driven Contexts for agents."""
+
+
+@context_group.command("compile")
+@click.argument("path")
+@click.argument("purpose")
+@click.option("--entity-id", "entity_ids", multiple=True, help="Entity id to always include (repeatable).")
+@click.option("--max-entities", default=_context.DEFAULT_MAX_ENTITIES, show_default=True, type=click.IntRange(min=1))
+@click.option(
+    "--max-assertions", default=_context.DEFAULT_MAX_ASSERTIONS, show_default=True, type=click.IntRange(min=1)
+)
+def context_compile(
+    path: str, purpose: str, entity_ids: tuple[str, ...], max_entities: int, max_assertions: int
+) -> None:
+    """Compile a Context for PURPOSE into contexts/<id>.json and contexts/<id>.md."""
+    try:
+        ctx = _context.compile_context(
+            Path(path),
+            purpose,
+            entity_ids=list(entity_ids) or None,
+            max_entities=max_entities,
+            max_assertions=max_assertions,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(
+        json.dumps(
+            {
+                "context_id": ctx["id"],
+                "context_path": f"contexts/{ctx['id']}.json",
+                "markdown_path": ctx["markdown_path"],
+                "counts": {
+                    "entities": len(ctx["entity_ids"]),
+                    "assertions": len(ctx["assertion_ids"]),
+                    "relationships": len(ctx["relationship_ids"]),
+                    "evidence": len(ctx["evidence_ids"]),
+                    "constructs": len(ctx["construct_ids"]),
+                },
+            },
+            sort_keys=True,
+        )
+    )
+
+
+@context_group.command("show")
+@click.argument("path")
+@click.argument("context_id")
+@click.option(
+    "--format",
+    "output_format",
+    default="summary",
+    show_default=True,
+    type=click.Choice(["summary", "json", "markdown"]),
+    help="summary: metadata and selection rationale; json: full record; markdown: agent-facing document.",
+)
+def context_show(path: str, context_id: str, output_format: str) -> None:
+    """Inspect a compiled Context."""
+    try:
+        ctx = _context.get_context(Path(path), context_id)
+        if output_format == "markdown":
+            click.echo(_context.get_context_markdown(Path(path), context_id), nl=False)
+            return
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    if output_format == "json":
+        click.echo(json.dumps(ctx, indent=2, sort_keys=True))
+        return
+    summary = {
+        key: ctx.get(key)
+        for key in (
+            "id",
+            "title",
+            "purpose",
+            "compilation",
+            "task_terms",
+            "excluded",
+            "missing_knowledge",
+            "epistemic_notes",
+            "selection_reasons",
+            "markdown_path",
+        )
+    }
+    summary["counts"] = {
+        "entities": len(ctx.get("entity_ids", [])),
+        "assertions": len(ctx.get("assertion_ids", [])),
+        "relationships": len(ctx.get("relationship_ids", [])),
+        "evidence": len(ctx.get("evidence_ids", [])),
+        "constructs": len(ctx.get("construct_ids", [])),
+    }
+    click.echo(json.dumps(summary, indent=2, sort_keys=True))
 
 
 @main.group("recipe")

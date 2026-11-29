@@ -6,6 +6,7 @@ from typing import Any
 
 from .characterize import propose_characterization  # importing registers the acceptance handler
 from .constructs import propose_constructs  # importing registers the acceptance handler
+from .context import compile_context
 from .ingest import ingest_source
 from .models import ModelConfig
 from .proposals import generate_domain_proposals
@@ -424,26 +425,41 @@ def initial_recipe_catalog() -> list[dict[str, Any]]:
             "version": "1.0.0",
             "name": "Compile context",
             "purpose": "Produce a bounded, purpose-driven context including evidence, uncertainty, and inclusion rationale.",
-            "implementation_status": "planned",
-            "inputs": {"required": ["purpose"], "optional": ["entity_scope", "assertion_scope"]},
-            "prerequisites": ["records exist relevant to requested purpose"],
-            "outputs": ["Context records"],
-            "applicable_record_kinds": ["Context", "Entity", "Assertion", "Evidence"],
-            "deterministic_operations": ["filter and package selected records"],
-            "model_assisted_operations": ["summarize rationale and uncertainty"],
-            "validation_requirements": ["context includes referenced entity/assertion ids"],
-            "evidence_and_provenance_requirements": ["include evidence links and selection rationale"],
-            "side_effects_and_mutations": ["writes Context records"],
+            "implementation_status": "implemented",
+            "inputs": {"required": ["purpose"], "optional": ["entity_ids", "max_entities", "max_assertions"]},
+            "prerequisites": ["world package initialized"],
+            "outputs": ["Context record (contexts/<id>.json)", "agent-facing Markdown (contexts/<id>.md)"],
+            "applicable_record_kinds": ["Context", "Entity", "Assertion", "Relationship", "Evidence"],
+            "deterministic_operations": [
+                "select entities by explicit refs, task terms, and graph proximity (explicit relationships preferred)",
+                "include accepted constructs relevant to the purpose",
+                "apply entity and assertion size limits and record what they omitted",
+                "render stable JSON and Markdown",
+            ],
+            "model_assisted_operations": [],
+            "validation_requirements": [
+                "context passes Context contract validation",
+                "context includes referenced entity/assertion ids that exist",
+            ],
+            "evidence_and_provenance_requirements": [
+                "include evidence links, source ids, and a selection reason for every included record",
+                "preserve status, interpretation level, confidence, temporal fields, and conflicts",
+                "include world definition orientation and agent constraints when accepted",
+            ],
+            "side_effects_and_mutations": [
+                "writes contexts/<id>.json and contexts/<id>.md",
+                "does not modify canonical records",
+            ],
             "human_review_requirements": {
                 "automatic_acceptance": ["deterministic context bundles"],
-                "requires_human_review": ["model-generated synthesis text"],
+                "requires_human_review": [],
             },
-            "execution_metadata_requirements": ["record inclusion criteria and prompt metadata when used"],
+            "execution_metadata_requirements": ["execution id", "input snapshot", "limits and state fingerprint"],
             "reproducibility": {
-                "deterministic": False,
-                "notes": "Selection can be deterministic; narrative synthesis can vary.",
+                "deterministic": True,
+                "notes": "Identical world state, purpose, entity refs, and limits compile to identical JSON and Markdown.",
             },
-            "depends_on": ["ingest-source", "reconcile-claims"],
+            "depends_on": ["ingest-source"],
         },
         {
             "id": "evaluate-world",
@@ -695,7 +711,32 @@ def _run_apply_template(world_path: Path, inputs: dict[str, Any]) -> dict[str, A
     return {"proposal_id": proposal_id}
 
 
+def _run_compile_context(world_path: Path, inputs: dict[str, Any]) -> dict[str, Any]:
+    purpose = inputs["purpose"]
+    if not isinstance(purpose, str) or not purpose.strip():
+        raise ValueError("purpose must be a non-empty string")
+    entity_ids = inputs.get("entity_ids")
+    if entity_ids is not None and (not isinstance(entity_ids, list) or not all(isinstance(i, str) for i in entity_ids)):
+        raise ValueError("entity_ids must be a list of strings")
+    limits = {name: inputs[name] for name in ("max_entities", "max_assertions") if name in inputs}
+    context = compile_context(world_path, purpose, entity_ids=entity_ids, **limits)
+    return {
+        "context_id": context["id"],
+        "context_path": f"contexts/{context['id']}.json",
+        "markdown_path": context["markdown_path"],
+        "counts": {
+            "entities": len(context["entity_ids"]),
+            "assertions": len(context["assertion_ids"]),
+            "relationships": len(context["relationship_ids"]),
+            "evidence": len(context["evidence_ids"]),
+            "constructs": len(context["construct_ids"]),
+        },
+    }
+
+
 def _run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any]) -> dict[str, Any]:
+    if recipe_id == "compile-context":
+        return _run_compile_context(world_path, inputs)
     if recipe_id == "seed-foundation":
         return _run_seed_foundation(world_path, inputs)
     if recipe_id == "ingest-source":

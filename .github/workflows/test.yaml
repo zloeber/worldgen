@@ -11,9 +11,6 @@ concurrency:
 env:
   PROJECT_PATH: src/worldgen
   PYTHON_VERSION: "3.12"
-  # Actions does not expand ~ in env values. A literal ~/.cache/uv lands inside
-  # the repo, and uv build then packs that cache into the sdist.
-  UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
 
 permissions:
   contents: read
@@ -23,6 +20,10 @@ jobs:
     name: Unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # runner.* is only valid at job/step scope, not workflow-level env.
+    # Keep the uv cache outside the checkout so `uv build` does not pack it.
+    env:
+      UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,6 +59,8 @@ jobs:
   lint-checks:
     name: Lint checks
     runs-on: ubuntu-latest
+    env:
+      UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -93,6 +96,8 @@ jobs:
   security-scans:
     name: Security scans
     runs-on: ubuntu-latest
+    env:
+      UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

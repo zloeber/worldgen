@@ -246,7 +246,15 @@ RECORD_SCHEMAS: dict[str, dict] = {
             "title": {"type": "string", "minLength": 1},
             "proposal_type": {
                 "type": "string",
-                "enum": ["organizational_structure", "identity_resolution", "evidence_review", "ontology_change"],
+                "enum": [
+                    "organizational_structure",
+                    "identity_resolution",
+                    "evidence_review",
+                    "ontology_change",
+                    "world_characterization",
+                    "template_application",
+                    "semantic_construct",
+                ],
             },
             "approach": {"type": "string", "minLength": 1},
             "evidence_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": True},

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ overview.name or "World" }} · Worldgen Explorer{% endblock %}
+{% macro value(v) %}
+  {%- if v is mapping -%}
+    <dl class="nested">{% for k, item in v.items() %}<dt>{{ k }}</dt><dd>{{ value(item) }}</dd>{% endfor %}</dl>
+  {%- elif v is iterable and v is not string -%}
+    <ul>{% for item in v %}<li>{{ value(item) }}</li>{% endfor %}</ul>
+  {%- else -%}{{ v }}{%- endif -%}
+{% endmacro %}
+{% block content %}
+<h1>{{ overview.name or overview.world_id }}</h1>
+{% if overview.description %}<p class="lead">{{ overview.description }}</p>{% endif %}
+<p class="muted">World id: <code>{{ overview.world_id }}</code> ·
+  {% if overview.index_available %}SQLite index present{% else %}no SQLite index (counts read from files){% endif %}</p>
+
+<section>
+  <h2>Knowledge by kind</h2>
+  {% if overview.counts %}
+  <table>
+    <thead><tr><th>Kind</th><th class="num">Count</th></tr></thead>
+    <tbody>
+    {% for kind, count in overview.counts.items() %}
+      <tr><td><a href="/knowledge?kinds={{ kind | urlencode }}">{{ kind }}</a></td><td class="num">{{ count }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">No records yet.</p>{% endif %}
+</section>
+
+<section>
+  <h2>Proposals</h2>
+  {% if overview.proposal_status_counts %}
+  <ul class="plain">
+    {% for status, count in overview.proposal_status_counts.items() %}<li>{{ status }}: {{ count }}</li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted">No proposals.</p>{% endif %}
+  <p class="muted">Sources ingested: {{ overview.source_count }}</p>
+</section>
+
+{% if overview.definition %}
+<section>
+  <h2>Definition</h2>
+  {{ value(overview.definition) }}
+</section>
+{% endif %}
+
+{% if overview.foundation %}
+<section>
+  <h2>Foundation</h2>
+  {{ value(overview.foundation) }}
+</section>
+{% endif %}
+
+{% if overview.open_questions %}
+<section>
+  <h2>Open questions</h2>
+  <ul>{% for question in overview.open_questions %}<li>{{ question }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

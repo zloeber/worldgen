@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ record.get("title") or record.id }} · Worldgen Explorer{% endblock %}
+{% block content %}
+<p><a href="/proposals">&larr; Proposals</a></p>
+<h1>{{ record.get("title") or record.id }}</h1>
+<p>
+  <span class="tag">{{ record.get("proposal_type", "proposal") }}</span>
+  <span class="status status-{{ record.get('status', 'unknown') }}">{{ record.get("status", "unknown") }}</span>
+  <code>{{ record.id }}</code>
+</p>
+
+<h2>Rationale</h2>
+<dl>
+  <dt>Approach</dt><dd>{{ record.get("approach", "unknown") }}</dd>
+  {% if record.get("created_at") %}<dt>Proposed at</dt><dd>{{ record.created_at }}</dd>{% endif %}
+  {% if body.get("rationale") %}<dt>Rationale</dt><dd>{{ body.rationale }}</dd>{% endif %}
+  {% if body.get("description") %}<dt>Description</dt><dd>{{ body.description }}</dd>{% endif %}
+  {% if body.get("basis") %}<dt>Basis</dt><dd>{{ body.basis }}</dd>{% endif %}
+</dl>
+{% if is_construct %}<p><a href="/constructs/{{ record.id | urlencode }}">Open construct view (members, overlaps, caveats)</a></p>{% endif %}
+
+<h2>Evidence ({{ evidence_ids | length }})</h2>
+{% if evidence_ids %}
+<ul class="plain">{% for i in evidence_ids %}<li><a href="/records/{{ i | urlencode }}"><code>{{ i }}</code></a></li>{% endfor %}</ul>
+{% else %}
+<p class="muted">No evidence cited by this proposal.</p>
+{% endif %}
+
+{% if decision %}
+<h2>Decision</h2>
+<dl>
+  <dt>Decided at</dt><dd>{{ decision.get("decided_at", "") }}</dd>
+  <dt>Note</dt><dd>{{ decision.get("note") or "(none)" }}</dd>
+</dl>
+{% endif %}
+
+{% if reviewable %}
+<h2>Review</h2>
+<div class="notice">
+  <strong>These actions write to the World.</strong>
+  Accepting records the decision and runs any side effects for this proposal type
+  (for example, applying a world definition). Rejecting only records the decision. Neither can be undone from this page.
+</div>
+<form method="post" action="/proposals/{{ record.id | urlencode }}/accept" class="review-form">
+  <label>Decision note (optional)
+    <input type="text" name="note" maxlength="2000" placeholder="Why?">
+  </label>
+  <div class="actions">
+    <button type="submit" class="accept"
+            onclick="return confirm('Accept this proposal? It will be marked accepted and its side effects will run.');">Accept proposal</button>
+  </div>
+</form>
+<form method="post" action="/proposals/{{ record.id | urlencode }}/reject" class="review-form">
+  <label>Decision note (optional)
+    <input type="text" name="note" maxlength="2000" placeholder="Why?">
+  </label>
+  <div class="actions">
+    <button type="submit" class="reject"
+            onclick="return confirm('Reject this proposal? It will be marked rejected.');">Reject proposal</button>
+  </div>
+</form>
+{% endif %}
+
+<h2>Canonical record</h2>
+<pre class="json">{{ record_json }}</pre>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Contexts · Worldgen Explorer{% endblock %}
+{% block content %}
+<h1>Contexts</h1>
+<p class="muted">A Context is a compiled, task-specific view of existing World records. It selects and explains; it never creates knowledge.</p>
+
+<h2>Compile a Context</h2>
+{% if error %}<div class="notice" role="alert"><strong>Could not compile:</strong> {{ error }}</div>{% endif %}
+<form method="post" action="/contexts/compile" class="compile-form">
+  <label>Purpose (required)
+    <textarea name="purpose" rows="3" required placeholder="e.g. Debug why the media server is slow">{{ form.get("purpose", "") }}</textarea>
+  </label>
+  <label>Entity ids to include (optional; comma or whitespace separated)
+    <input type="text" name="entity_ids" value="{{ form.get('entity_ids', '') }}" placeholder="e-plex, e-nas">
+  </label>
+  <label>Max entities (optional)
+    <input type="number" name="max_entities" min="1" value="{{ form.get('max_entities', '') }}">
+  </label>
+  <label>Max assertions (optional)
+    <input type="number" name="max_assertions" min="1" value="{{ form.get('max_assertions', '') }}">
+  </label>
+  <div class="actions"><button type="submit">Compile context</button></div>
+  <p class="muted">Writes <code>contexts/&lt;id&gt;.json</code> and <code>.md</code>. Canonical records are not changed.</p>
+</form>
+
+<h2>Saved Contexts</h2>
+{% if contexts %}
+<table>
+  <thead><tr><th>Purpose</th><th>Compiled</th><th>Id</th></tr></thead>
+  <tbody>
+  {% for c in contexts %}
+    <tr>
+      <td><a href="/contexts/{{ c.id | urlencode }}">{{ c.purpose or c.title }}</a></td>
+      <td>{{ c.created_at or "" }}</td>
+      <td><code>{{ c.id }}</code></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No contexts compiled yet.</p>
+{% endif %}
+{% endblock %}

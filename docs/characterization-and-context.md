@@ -8,7 +8,7 @@ init -> characterize -> (template) -> ingest/records -> discover constructs -> r
 
 Everything here is local, filesystem-native, and deterministic by default. A model (LiteLLM, for example an Ollama server) is optional for characterization wording and construct discovery. It is never required, and `compile-context` never calls one. Nothing is accepted automatically: characterization, template applications, and constructs are all **proposals** that a human accepts or rejects.
 
-Status: **implemented** for characterization, templates, construct discovery, review accept/reject, and context compilation. **Deferred:** the World Explorer web UI, model-assisted context refinement, `reconcile-claims`, and transactional multi-file recipe writes.
+Status: **implemented** for characterization, templates, construct discovery, review accept/reject, and context compilation. The World Explorer web UI is also implemented (section 8). **Deferred:** model-assisted context refinement, `reconcile-claims`, and transactional multi-file recipe writes.
 
 ## 1. Workflows
 
@@ -135,10 +135,14 @@ Compilation keeps `status`, `interpretation_level`, `confidence`, `source_id`, `
 - Model-assisted steps (characterization wording, construct discovery) depend on the model's quality, are validated, and stay proposals. There is no model-assisted context refinement.
 - A compiled Context is a snapshot. Changing the World produces a new id, and old Contexts are not deleted.
 
-## 8. World Explorer (deferred)
+## 8. World Explorer
 
-A web UI for browsing Worlds, constructs, and Contexts is not part of this delivery. When built, it should consume the same services and files described here and not add a second persistence layer.
+Run `uv sync --extra explorer` then `worldgen explore-ui PATH [--host 127.0.0.1] [--port 8765] [--open]`. The Explorer browses knowledge, a bounded graph neighborhood, constructs, sources, proposals, Contexts, and read-only recipe history, and it can accept/reject proposals and compile Contexts through the same services as the CLI. Browsing never writes. Full guide: **`docs/world-explorer.md`**. Design and plan: `docs/superpowers/specs/2026-11-29-world-explorer-design.md`, `docs/superpowers/plans/2026-11-29-world-explorer.md`.
 
-## 9. Worked example (no network)
+## 9. Agent prompts
+
+Copy-paste prompts for characterizing Worlds, compiling Contexts, and handing Context Markdown to another agent: **`docs/examples/agent-prompts.md`**. Operating skill: `.agents/skills/worldgen-operate/SKILL.md`.
+
+## 10. Worked example (no network)
 
 The test fixture `tests/home_infra.py` (data in `tests/fixtures/home_infra_world/seed.json` and `answers.json`) builds a synthetic home lab with Proxmox, Plex, a NAS, a backup job, DNS, a proxy, and a UPS, including explicit and co-occurrence relationships and conflicting backup-schedule claims. `tests/test_home_infra_e2e.py` runs the full flow above through the CLI with model calls disabled. For the task "Plex is down: restore the media library from the NAS backup", the compiled Context includes Plex, the NAS, Proxmox, the backup job, and the accepted "Plex group" construct. It excludes the router, shows both conflicting backup schedules, and carries the "never reboot the NAS" constraint.

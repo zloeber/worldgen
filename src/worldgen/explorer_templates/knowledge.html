@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Knowledge · Worldgen Explorer{% endblock %}
+{% block content %}
+<h1>Knowledge</h1>
+<form method="get" action="/knowledge" class="filters">
+  <label>Search
+    <input type="search" name="q" value="{{ q }}" placeholder="text in any field">
+  </label>
+  <label>Kind
+    <select name="kinds">
+      <option value="">Any</option>
+      {% for kind in kind_choices %}
+      <option value="{{ kind }}"{% if kind in selected_kinds %} selected{% endif %}>{{ kind }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Status
+    <select name="status">
+      <option value="">Any</option>
+      {% for status in status_choices %}
+      <option value="{{ status }}"{% if status == selected_status %} selected{% endif %}>{{ status }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Filter</button>
+  <a href="/knowledge">Reset</a>
+</form>
+
+{% if results %}
+<p class="muted">{{ results | length }} record{{ "" if results | length == 1 else "s" }}{% if truncated %} (showing first {{ limit }}; narrow the filters){% endif %}</p>
+<table>
+  <thead><tr><th>Title</th><th>Kind</th><th>Status</th><th>Id</th></tr></thead>
+  <tbody>
+  {% for r in results %}
+    <tr>
+      <td><a href="/records/{{ r.id | urlencode }}">{{ r.title }}</a></td>
+      <td>{{ r.kind }}</td>
+      <td><span class="status status-{{ r.status }}">{{ r.status }}</span></td>
+      <td><code>{{ r.id }}</code></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No matching records.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ record.id }} · Worldgen Explorer{% endblock %}
+{% block content %}
+<p><a href="/knowledge">&larr; Knowledge</a></p>
+<h1>{{ record.get("label") or record.get("title") or record.get("name") or record.id }}</h1>
+<p>
+  <span class="tag">{{ record.kind }}</span>
+  {% if record.get("status") %}<span class="status status-{{ record.status }}">{{ record.status }}</span>{% endif %}
+  <code>{{ record.id }}</code>
+</p>
+<h2>Canonical record</h2>
+<pre class="json">{{ record_json }}</pre>
+{% endblock %}

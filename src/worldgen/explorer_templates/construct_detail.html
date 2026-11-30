@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}{{ body.get("label") or record.id }} · Worldgen Explorer{% endblock %}
+{% macro rec(id) %}<a href="/records/{{ id | urlencode }}"><code>{{ id }}</code></a>{% endmacro %}
+{% block content %}
+<p><a href="/constructs">&larr; Constructs</a></p>
+<h1>{{ body.get("label") or record.id }}</h1>
+<p>
+  <span class="tag">semantic construct</span>
+  <span class="status status-{{ record.get('status', 'unknown') }}">{{ record.get("status", "unknown") }}</span>
+  <code>{{ record.id }}</code>
+</p>
+{% if body.get("description") %}<p>{{ body.description }}</p>{% endif %}
+
+<h2>Discovery</h2>
+<dl>
+  <dt>Discovery method</dt><dd>{{ body.get("discovery_method", "unknown") }}</dd>
+  <dt>Basis</dt><dd>{{ body.get("basis", "unknown") }}</dd>
+  <dt>Kind</dt><dd>{{ body.get("kind", "") }}</dd>
+  {% if body.get("support_score") is not none %}<dt>Support score</dt><dd>{{ body.support_score }}</dd>{% endif %}
+  {% if body.get("model") %}<dt>Model</dt><dd>{{ body.model.get("model", "") }}</dd>{% endif %}
+  {% if body.get("model_error") %}<dt>Model error</dt><dd>{{ body.model_error }}</dd>{% endif %}
+</dl>
+{% if body.get("support_basis") %}
+<p class="muted">Support:
+  {% for key, value in body.support_basis.items() %}{{ key }} {{ value }}{% if not loop.last %} · {% endif %}{% endfor %}
+</p>
+{% endif %}
+{% if body.get("epistemic_status") %}
+<p class="muted">Assertion status:
+  {% for key, value in body.epistemic_status.items() %}{{ key }} {{ value }}{% if not loop.last %} · {% endif %}{% endfor %}
+</p>
+{% endif %}
+{% if body.get("caveats") %}
+<div class="notice"><strong>Caveats</strong>
+  <ul class="plain">{% for caveat in body.caveats %}<li>{{ caveat }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<h2>Members ({{ members | length }})</h2>
+{% if members %}
+<table>
+  <thead><tr><th>Entity</th><th>Relationships</th><th>Assertions</th><th>Evidence</th></tr></thead>
+  <tbody>
+  {% for m in members %}
+    <tr>
+      <td><a href="/records/{{ m.entity_id | urlencode }}">{{ m.label or m.entity_id }}</a> <code>{{ m.entity_id }}</code></td>
+      <td>{% for i in m.relationship_ids %}{{ rec(i) }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      <td>{% for i in m.assertion_ids %}{{ rec(i) }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      <td>{% for i in m.evidence_ids %}{{ rec(i) }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p><a href="/graph?focus_id={{ record.id | urlencode }}">View member neighborhood in graph</a></p>
+{% else %}
+<p class="muted">No members recorded.</p>
+{% endif %}
+{% if body.get("excluded_entity_ids") %}
+<p class="muted">Excluded (no supporting evidence):
+  {% for i in body.excluded_entity_ids %}{{ rec(i) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+{% endif %}
+
+<h2>Evidence ({{ evidence_ids | length }})</h2>
+{% if evidence_ids %}
+<ul class="plain">{% for i in evidence_ids %}<li>{{ rec(i) }}</li>{% endfor %}</ul>
+{% else %}
+<p class="muted">No evidence cited.</p>
+{% endif %}
+{% if sources %}
+<p class="muted">Sources:
+  {% for s in sources %}<a href="/sources/{{ s.id | urlencode }}">{{ s.id }}</a> ({{ s.count }} evidence){% if not loop.last %}, {% endif %}{% endfor %}</p>
+{% endif %}
+
+<h2>Overlaps</h2>
+{% if overlaps %}
+<table>
+  <thead><tr><th>Construct</th><th>Shared members</th></tr></thead>
+  <tbody>
+  {% for o in overlaps %}
+    <tr>
+      <td><a href="/constructs/{{ o.construct_id | urlencode }}">{{ o.label or o.construct_id }}</a></td>
+      <td>{% for i in o.shared_entity_ids %}{{ rec(i) }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No overlapping constructs.</p>
+{% endif %}
+
+{% if body.get("supersedes") %}
+<h2>Supersedes</h2>
+<ul class="plain">{% for i in body.supersedes %}<li><a href="/constructs/{{ i | urlencode }}"><code>{{ i }}</code></a></li>{% endfor %}</ul>
+{% endif %}
+{% if body.get("alternatives") %}
+<h2>Alternatives</h2>
+<pre class="json">{{ alternatives_json }}</pre>
+{% endif %}
+
+<h2>Canonical record</h2>
+<pre class="json">{{ record_json }}</pre>
+{% endblock %}

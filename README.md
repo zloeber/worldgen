@@ -13,6 +13,9 @@ Milestone 1 now includes a functioning local-first prototype that can initialize
 - `docs/data-contract-v1.md`
 - `docs/world-development-recipes.md`
 - `docs/characterization-and-context.md` (characterize, templates, constructs, context compilation)
+- `docs/examples/agent-prompts.md` (copy-paste prompts for agents operating Worlds / consuming Contexts)
+- `docs/world-explorer.md` (local World Explorer UI: `worldgen explore-ui`)
+- `docs/superpowers/specs/2026-11-29-world-explorer-design.md` (World Explorer UI design)
 
 ## Development orientation
 
@@ -23,7 +26,7 @@ Worldgen now includes a lightweight repository-native development scaffold:
 - Focused context and decision index: `.pattern/context/`
 - Evidence-backed patterns: `.pattern/patterns/`
 - Development continuity: `.pattern/continuity/`
-- Reusable workflow skill: `.agents/skills/worldgen-development/SKILL.md`
+- Skills: `.agents/skills/worldgen-development/SKILL.md` (repo development), `.agents/skills/worldgen-operate/SKILL.md` (operate a World / agent Contexts)
 
 This scaffold is inspired by Patternmaker concepts and adapted for Worldgen's existing architecture without introducing external runtime dependencies.
 
@@ -40,11 +43,12 @@ This scaffold is inspired by Patternmaker concepts and adapted for Worldgen's ex
 - Two independent organizational proposal approaches:
   - token-frequency conceptual domains
   - relationship connected components
-- Click CLI commands for init, ingest, validate, index, propose, explore, review, characterize, template, constructs, and context.
+- Click CLI commands for init, ingest, validate, index, propose, explore, explore-ui, review, characterize, template, constructs, and context.
 - Optional LiteLLM interpretation during ingest, including an Ollama server on the network. Ingestion stays deterministic when no model is configured.
 - First-class filesystem-native recipe definitions and execution history (`recipes/definitions`, `recipes/executions`).
 - Recipe CLI for discovery, composition, execution, and history inspection.
-- World characterization (`world.json` `definition`), optional templates, semantic construct discovery, typed proposal accept/reject, and deterministic purpose-driven Context compilation for agents. See `docs/characterization-and-context.md`. The World Explorer UI is deferred.
+- World characterization (`world.json` `definition`), optional templates, semantic construct discovery, typed proposal accept/reject, and deterministic purpose-driven Context compilation for agents. See `docs/characterization-and-context.md` and `docs/examples/agent-prompts.md`.
+- World Explorer local web UI (`worldgen explore-ui`, optional `explorer` extra): browse knowledge, bounded graph neighborhoods, constructs, sources, proposals (accept/reject), Contexts (compile), and read-only recipe history. See `docs/world-explorer.md`.
 
 ## Quickstart
 
@@ -59,6 +63,7 @@ uv run worldgen propose ./demo-world
 uv run worldgen explore ./demo-world summary
 uv run worldgen explore ./demo-world assertions
 uv run worldgen explore ./demo-world proposals
+uv sync --extra explorer && uv run worldgen explore-ui ./demo-world --open   # local web UI
 uv run worldgen review ./demo-world conflicts
 uv run worldgen recipe list ./demo-world
 uv run worldgen recipe compose ./demo-world discover-domains

@@ -97,3 +97,33 @@ Primary references:
 - `tests/test_home_infra_e2e.py`, `tests/home_infra.py`
 - `docs/characterization-and-context.md`
 - `docs/development/adr-0005-characterization-constructs-and-context-contracts.md`
+
+## 2026-11-30 — Branch + PR delivery convention
+
+- Documented that substantive Worldgen development always uses a feature branch and a pull request targeting `main` (not direct commits on `main`).
+- Updated `AGENTS.md`, `.pattern/ROUTER.md`, `.pattern/context/conventions.md`, and `worldgen-development` skill.
+
+## 2026-11-29 — Explorer design + operate skill + agent prompt examples
+
+- Accepted World Explorer UI design/plan under `docs/superpowers/`; started `explorer_query` facade and `worldgen[explorer]` optional deps on `feat/world-explorer-ui`.
+- Split agent skills: `worldgen-development` (repo) vs `worldgen-operate` (World Package / Context handoff).
+- Added `docs/examples/agent-prompts.md` with copy-paste prompts for bootstrap, ingest, constructs, Context compile, and Context consumption without a Worldgen runtime.
+- Updated `AGENTS.md`, README, characterization guide, and `.pattern` router/continuity pointers.
+
+Primary references:
+- `docs/superpowers/specs/2026-11-29-world-explorer-design.md`
+- `docs/examples/agent-prompts.md`
+- `.agents/skills/worldgen-operate/SKILL.md`
+- `.agents/skills/worldgen-development/SKILL.md`
+
+## 2026-11-30 — World Explorer MVP shipped (`worldgen explore-ui`)
+
+- Added `worldgen explore-ui PATH [--host 127.0.0.1] [--port 8765] [--open/--no-open]` (separate from the index-query `explore` command). It imports uvicorn and the app lazily and fails with an install hint when the `explorer` extra is missing.
+- Added read-only `/recipes` page (catalog + execution history newest first). Introduced `explorer_query.list_recipe_catalog` because `recipes.recipe_catalog_by_id` seeds definition files on disk, which a GET must not do.
+- Documented the Explorer in `docs/world-explorer.md`; updated README, characterization guide, `worldgen-operate` skill, and `.pattern/context/implementation.md`.
+- Decision recorded: Explorer is localhost-only by default with no auth; writes limited to proposal accept/reject and Context compile via existing services; no recipe runs or whole-World graph from the UI.
+
+Primary references:
+- `src/worldgen/explorer_app.py`, `explorer_query.py`, `cli.py`
+- `tests/test_explore_ui_cli.py`, `tests/test_explorer_app.py`, `tests/test_explorer_query.py`
+- `docs/world-explorer.md`

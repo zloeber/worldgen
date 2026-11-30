@@ -9,7 +9,7 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 - World package initialization, source ingestion, validation, indexing, and proposal generation are implemented.
 - Recipe system is implemented for catalog/contract/composition. Implemented recipes: `seed-foundation`, `ingest-source`, `discover-domains`, `characterize-world`, `apply-template`, `discover-constructs`, `compile-context`. The rest (for example `reconcile-claims`, `identify-gaps`) are planned placeholders.
 - World characterization (`world.json` `definition`), bundled/local templates (`home-infrastructure`), semantic construct discovery, typed `review accept|reject`, and deterministic Context compilation (`contexts/<id>.json` + `.md`) are implemented and covered by an offline home-infrastructure end-to-end test. See `docs/characterization-and-context.md`.
-- Click CLI supports world operations and recipe lifecycle commands.
+- Click CLI supports world operations, recipe lifecycle commands, and `explore-ui` (local World Explorer; optional `explorer` extra).
 - The project builds and installs with uv (`uv sync`, `uv build`) using hatchling. The package version comes from git tags through hatch-vcs.
 - GitHub Actions runs unit tests, ruff, pip-audit, bandit, and `uv build`. Pushes to `main` cut a semver tag from commit-subject prefixes.
 - SecretZero skills are installed under `.agents/skills` and `.cursor/skills`. `Secretfile.yml` declares `pat_token` for the `zloeber/worldgen` Actions secret `PAT_TOKEN`. That secret is seeded with a fine-grained PAT owned by `zloeber`.
@@ -20,6 +20,7 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 
 - Added repository-native development scaffold: root `AGENTS.md`, `.pattern` router/context/patterns/continuity, and `worldgen-development` skill.
 - Added ADR 0002 documenting development-context governance and recipe-system boundary decision.
+- Delivered World Explorer MVP on `feat/world-explorer-ui`: `worldgen explore-ui`, read-only query facade, bounded graph, constructs/sources, proposal accept/reject, Context compile, and read-only recipes page. See `docs/world-explorer.md`.
 - Delivered characterization, templates, constructs, review accept/reject, and context compilation (Phases 1-3 of `docs/superpowers/specs/2026-11-29-world-characterization-context-design.md`), with docs, fixture, and ADR 0005.
 
 ## Active architectural decisions
@@ -37,7 +38,8 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 - Planned model-assisted recipes other than optional ingest interpretation, characterization wording, and construct discovery are not implemented. Context compilation is deterministic only.
 - Conflicting assertions are surfaced in Contexts but not resolved (`reconcile-claims` is planned).
 - Task matching is lexical plus graph proximity; there is no semantic search.
-- The World Explorer web UI is deferred. It should consume the existing services and files.
+- Explorer is local-only with no authentication; it defaults to `127.0.0.1`. Binding a public interface exposes accept/reject and compile actions.
+- The Explorer has no recipe-run UI and no whole-World graph by design.
 
 ## Open questions
 
@@ -46,10 +48,12 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 
 ## Immediate next steps
 
-1. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
-2. Add staged-write strategy for recipe mutation safety.
-3. Design the World Explorer on top of the existing services (deferred).
+1. Merge World Explorer PR (`feat/world-explorer-ui`); consider Explorer follow-ups only if needed.
+2. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
+3. Add staged-write strategy for recipe mutation safety.
 4. Expand decision/pattern coverage only as new implementation evidence appears.
+
+Development delivery convention: substantive work always goes through a feature branch + PR to `main` (`AGENTS.md`, `.pattern/context/conventions.md`).
 
 ## Reference links
 
@@ -58,5 +62,6 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 - ADRs: `docs/development/`
 - Recipes: `docs/world-development-recipes.md`
 - Characterization, constructs, context: `docs/characterization-and-context.md`
+- Explorer UI: `docs/world-explorer.md`
 - Fixture: `tests/home_infra.py`, `tests/fixtures/home_infra_world/`
 - Charter: `docs/charter.md`

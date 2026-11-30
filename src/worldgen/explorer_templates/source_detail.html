@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ record.get("display_name") or record.id }} · Worldgen Explorer{% endblock %}
+{% block content %}
+<p><a href="/sources">&larr; Sources</a></p>
+<h1>{{ record.get("display_name") or record.id }}</h1>
+<p>
+  <span class="tag">{{ record.kind }}</span>
+  <span class="status status-{{ record.get('status', 'unknown') }}">{{ record.get("status", "unknown") }}</span>
+  <code>{{ record.id }}</code>
+</p>
+<dl>
+  {% for key, label in fields %}
+  {% if record.get(key) %}<dt>{{ label }}</dt><dd>{{ record[key] }}</dd>{% endif %}
+  {% endfor %}
+</dl>
+<h2>Canonical record</h2>
+<pre class="json">{{ record_json }}</pre>
+{% endblock %}

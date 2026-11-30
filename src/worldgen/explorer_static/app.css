@@ -1,0 +1,54 @@
+:root { --fg: #1f2328; --muted: #656d76; --line: #d8dee4; --bg: #fff; --accent: #0550ae; --soft: #f6f8fa; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+a { color: var(--accent); }
+.site-header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: .6rem 1.25rem; border-bottom: 1px solid var(--line); background: var(--soft); }
+.brand { font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; gap: .25rem; }
+nav a { padding: .2rem .6rem; border-radius: 6px; text-decoration: none; color: var(--fg); }
+nav a:hover { background: var(--line); }
+nav a.active { background: var(--accent); color: #fff; }
+.world-path { margin-left: auto; color: var(--muted); font-size: .85rem; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+main { max-width: 64rem; margin: 0 auto; padding: 1.25rem; }
+.site-footer { max-width: 64rem; margin: 0 auto; padding: 1rem 1.25rem; color: var(--muted); font-size: .85rem; }
+h1 { margin-top: 0; }
+.lead { font-size: 1.1rem; }
+.muted { color: var(--muted); }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th.num, td.num { text-align: right; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; }
+pre.json { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: .75rem; overflow: auto; }
+.filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: 1rem; }
+.filters label { display: flex; flex-direction: column; font-size: .85rem; color: var(--muted); }
+input, select, button { font: inherit; padding: .3rem .5rem; }
+.tag, .status { display: inline-block; padding: 0 .5rem; border-radius: 999px; border: 1px solid var(--line); font-size: .8rem; }
+.status-accepted { border-color: #2da44e; color: #1a7f37; }
+.status-rejected, .status-conflicting { border-color: #cf222e; color: #a40e26; }
+.status-candidate, .status-proposed { border-color: #bf8700; color: #7d4e00; }
+ul.plain { list-style: none; padding: 0; }
+dl.nested { margin: 0; }
+dt { font-weight: 600; }
+dd { margin: 0 0 .4rem 1rem; }
+.graph-wrap { border: 1px solid var(--line); border-radius: 6px; background: var(--soft); }
+#graph-svg { display: block; width: 100%; height: 28rem; }
+#graph-svg .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+#graph-svg .edge-co_occurrence { stroke-dasharray: 2 4; }
+#graph-svg .edge-inferred { stroke-dasharray: 6 4; }
+#graph-svg .edge-rejected { stroke: #cf222e; }
+#graph-svg .node circle { fill: #fff; stroke: #57606a; stroke-width: 2; }
+#graph-svg .node.status-accepted circle { stroke: #2da44e; }
+#graph-svg .node.status-candidate circle, #graph-svg .node.status-proposed circle { stroke: #bf8700; }
+#graph-svg .node.status-rejected circle, #graph-svg .node.status-conflicting circle { stroke: #cf222e; }
+#graph-svg .node.focus circle { fill: #ddf4ff; stroke-width: 4; }
+#graph-svg .node text { font-size: 11px; fill: var(--fg); text-anchor: middle; pointer-events: none; }
+#graph-svg a { cursor: pointer; }
+.legend { font-size: .85rem; color: var(--muted); }
+.notice { border: 1px solid #bf8700; background: #fff8c5; border-radius: 6px; padding: .4rem .75rem; }
+.review-form, .compile-form { display: flex; flex-direction: column; gap: .6rem; max-width: 32rem; margin: .75rem 0; }
+.review-form label, .compile-form label { display: flex; flex-direction: column; font-size: .85rem; color: var(--muted); }
+textarea { font: inherit; padding: .3rem .5rem; }
+.actions { display: flex; gap: .5rem; }
+button.accept { background: #1a7f37; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+button.reject { background: #a40e26; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+.compile-form button[type=submit] { background: var(--accent); color: #fff; border: 0; border-radius: 6px; cursor: pointer; }

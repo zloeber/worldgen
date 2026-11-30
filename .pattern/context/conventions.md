@@ -28,3 +28,11 @@
 - Read router/context/continuity before substantive changes.
 - Inspect relevant implementation and tests before editing.
 - If a proposed change conflicts with an accepted ADR, surface the conflict explicitly.
+
+## Git delivery conventions
+
+- **Never land substantive work by committing directly to `main`.**
+- Always: sync `main` → create a feature branch → implement/verify → push → open a PR to `main`.
+- Prefer conventional commit subjects (`feat:`, `fix:`, `docs:`, …) so semantic-release tagging keeps working.
+- Keep PRs focused; split unrelated work into separate branches/PRs when practical.
+- Only commit on `main` when the human explicitly requests that exception (for example a one-line meta note); default remains branch + PR.

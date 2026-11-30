@@ -15,7 +15,9 @@
 - `src/worldgen/constructs.py`: deterministic and optional model-assisted `semantic_construct` proposals; incremental and idempotent.
 - `src/worldgen/context.py`: deterministic `Context` compilation to `contexts/<id>.json` and `.md` from filesystem records.
 - `src/worldgen/review.py`: typed accept/reject; per-proposal-type acceptance handlers registered by the services above.
-- `src/worldgen/cli.py`: Click CLI for init/ingest/validate/index/propose/explore, review show/accept/reject, characterize/definition, template, constructs, context, and recipe commands. Ingest, characterize, and constructs accept an optional LiteLLM model and API base.
+- `src/worldgen/cli.py`: Click CLI for init/ingest/validate/index/propose/explore, review show/accept/reject, characterize/definition, template, constructs, context, and recipe commands, plus `explore-ui PATH [--host 127.0.0.1] [--port 8765] [--open/--no-open]` which serves the Explorer via uvicorn (lazy import; clear error when the `explorer` extra is missing). Ingest, characterize, and constructs accept an optional LiteLLM model and API base.
+- `src/worldgen/explorer_query.py`: read-only Explorer query facade (overview, search, get_record, bounded neighborhood, list_* helpers, recipe history, and a non-seeding `list_recipe_catalog`). Optional deps via `worldgen[explorer]`.
+- `src/worldgen/explorer_app.py` + `explorer_templates/` + `explorer_static/`: Starlette/Jinja2/HTMX Explorer. GET pages are read-only; the only writes are same-origin POSTs for proposal accept/reject and Context compile through `review.py`/`context.py`. `/recipes` is read-only (no recipe runs from the UI).
 
 ## Boundary notes
 
@@ -28,4 +30,5 @@
 - `tests/test_world_foundation.py`: world lifecycle, ingestion behavior, conflict/provenance, index, JSON-LD round-trip.
 - `tests/test_recipes.py`: recipe catalog, contract checks, composition, execution metadata and failure behavior.
 - `tests/test_characterize*.py`, `test_templates.py`, `test_template_cli.py`, `test_review.py`, `test_constructs*.py`, `test_context.py`: service, recipe, and CLI coverage for characterization, templates, review, constructs, and context.
+- `tests/test_explorer_query.py`, `test_explorer_app.py`, `test_explorer_review.py`, `test_explore_ui_cli.py`: Explorer query facade, HTTP pages (including no-mutation guarantees), review/compile POSTs, and the `explore-ui` CLI (uvicorn mocked).
 - `tests/home_infra.py` + `tests/fixtures/home_infra_world/`: offline home-infrastructure fixture builder; `tests/test_home_infra_e2e.py` runs characterize, template, constructs, and compile-context end to end with model calls blocked.

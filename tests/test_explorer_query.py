@@ -12,6 +12,7 @@ from worldgen.explorer_query import (
     list_constructs,
     list_contexts,
     list_proposals,
+    list_recipe_catalog,
     list_recipe_executions,
     list_sources,
     neighborhood,
@@ -385,6 +386,17 @@ def test_list_recipe_executions_wraps_history(world: Path) -> None:
         {"execution_id": "exec-1", "recipe_id": "seed-foundation", "status": "completed"},
     )
     assert [e["execution_id"] for e in list_recipe_executions(world)] == ["exec-1"]
+
+
+def test_list_recipe_catalog_is_read_only_and_complete(tmp_path: Path) -> None:
+    world = init_world(tmp_path / "bare", "Bare", "bare world")
+    shutil_before = _snapshot(world)
+    rows = list_recipe_catalog(world)
+    assert _snapshot(world) == shutil_before
+    by_id = {r["id"]: r for r in rows}
+    assert by_id["compile-context"]["implementation_status"] == "implemented"
+    assert by_id["reconcile-claims"]["implementation_status"] == "planned"
+    assert [r["id"] for r in rows] == sorted(by_id)
 
 
 def test_listing_helpers_never_mutate_world(world: Path) -> None:

@@ -149,6 +149,41 @@ def explore_cmd(path: str, view: str) -> None:
     _print_query_rows(path, view)
 
 
+@main.command("explore-ui")
+@click.argument("path")
+@click.option(
+    "--host",
+    default="127.0.0.1",
+    show_default=True,
+    help="Interface to bind. Keep loopback unless you intend to share the World.",
+)
+@click.option("--port", default=8765, type=int, show_default=True, help="Port to listen on.")
+@click.option("--open/--no-open", "open_browser", default=False, help="Open the Explorer in a browser once started.")
+def explore_ui_cmd(path: str, host: str, port: int, open_browser: bool) -> None:
+    """Serve the local World Explorer web UI (requires the `explorer` extra)."""
+    try:
+        import uvicorn
+
+        from .explorer_app import create_app
+    except ImportError as exc:
+        raise click.ClickException(
+            "The World Explorer requires optional dependencies (starlette, jinja2, uvicorn). "
+            "Install them with `pip install 'worldgen[explorer]'` or `uv sync --extra explorer`."
+        ) from exc
+    try:
+        app = create_app(Path(path))
+    except FileNotFoundError as exc:
+        raise click.ClickException(str(exc)) from exc
+    url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{port}/"  # nosec B104 - display only
+    click.echo(f"Worldgen Explorer for {path} at {url} (Ctrl+C to stop)")
+    if open_browser:
+        import threading
+        import webbrowser
+
+        threading.Timer(1.0, webbrowser.open, args=(url,)).start()
+    uvicorn.run(app, host=host, port=port, log_level="info")
+
+
 class _ReviewGroup(click.Group):
     """Review group that keeps the legacy ``review WORLD TOPIC`` form working as ``review show WORLD TOPIC``."""
 

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Recipes · Worldgen Explorer{% endblock %}
+{% block content %}
+<h1>Recipes</h1>
+<p class="muted">Read-only catalog and execution history. Recipes are run from the CLI (<code>worldgen recipe run</code>), never from this UI.</p>
+
+<h2>Catalog</h2>
+<table>
+  <thead><tr><th>Recipe</th><th>Version</th><th>Status</th><th>Purpose</th></tr></thead>
+  <tbody>
+  {% for r in catalog %}
+    <tr>
+      <td>{{ r.name or r.id }}<br><code>{{ r.id }}</code></td>
+      <td>{{ r.version }}</td>
+      <td><span class="status status-{{ r.implementation_status or 'unknown' }}">{{ r.implementation_status or "unknown" }}</span></td>
+      <td>{{ r.purpose or "" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Execution history</h2>
+{% if executions %}
+<p class="muted">{{ executions | length }} execution{{ "" if executions | length == 1 else "s" }}, newest first</p>
+<table>
+  <thead><tr><th>Execution</th><th>Recipe</th><th>Status</th><th>Started</th><th>Completed</th><th>Changed files</th></tr></thead>
+  <tbody>
+  {% for e in executions %}
+    <tr>
+      <td><code>{{ e.execution_id }}</code></td>
+      <td>{{ e.recipe_id }}{% if e.recipe_version %} <span class="muted">@{{ e.recipe_version }}</span>{% endif %}</td>
+      <td><span class="status status-{{ e.status or 'unknown' }}">{{ e.status or "unknown" }}</span></td>
+      <td>{{ e.started_at or "" }}</td>
+      <td>{{ e.completed_at or "" }}</td>
+      <td>{% if e.proposed_mutations %}{{ e.proposed_mutations | length }}{% else %}0{% endif %}</td>
+    </tr>
+    {% if e.failure %}
+    <tr><td></td><td colspan="5" class="muted">Failure: {{ e.failure }}</td></tr>
+    {% endif %}
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No recipe executions recorded yet.</p>
+{% endif %}
+{% endblock %}

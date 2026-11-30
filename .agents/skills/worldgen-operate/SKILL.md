@@ -71,7 +71,7 @@ Recipes with execution history: `characterize-world`, `apply-template`, `ingest-
 
 ## Explorer UI
 
-Local web Explorer is specified/planned (`docs/superpowers/specs/2026-11-29-world-explorer-design.md`). Until `worldgen explore-ui` ships, use CLI + Context Markdown.
+Humans can browse and review a World locally: `uv sync --extra explorer && worldgen explore-ui PATH --open` (default `127.0.0.1:8765`). It supports knowledge search, bounded graph neighborhoods, constructs, sources, proposal accept/reject, Context compile, and read-only recipe history. Agents should still hand off compiled Context Markdown, and should not drive accept/reject through the UI on a human's behalf. See `docs/world-explorer.md`.
 
 ## Anti-patterns
 

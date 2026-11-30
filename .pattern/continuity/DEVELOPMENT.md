@@ -110,3 +110,15 @@ Primary references:
 - `docs/examples/agent-prompts.md`
 - `.agents/skills/worldgen-operate/SKILL.md`
 - `.agents/skills/worldgen-development/SKILL.md`
+
+## 2026-11-30 — World Explorer MVP shipped (`worldgen explore-ui`)
+
+- Added `worldgen explore-ui PATH [--host 127.0.0.1] [--port 8765] [--open/--no-open]` (separate from the index-query `explore` command). It imports uvicorn and the app lazily and fails with an install hint when the `explorer` extra is missing.
+- Added read-only `/recipes` page (catalog + execution history newest first). Introduced `explorer_query.list_recipe_catalog` because `recipes.recipe_catalog_by_id` seeds definition files on disk, which a GET must not do.
+- Documented the Explorer in `docs/world-explorer.md`; updated README, characterization guide, `worldgen-operate` skill, and `.pattern/context/implementation.md`.
+- Decision recorded: Explorer is localhost-only by default with no auth; writes limited to proposal accept/reject and Context compile via existing services; no recipe runs or whole-World graph from the UI.
+
+Primary references:
+- `src/worldgen/explorer_app.py`, `explorer_query.py`, `cli.py`
+- `tests/test_explore_ui_cli.py`, `tests/test_explorer_app.py`, `tests/test_explorer_query.py`
+- `docs/world-explorer.md`

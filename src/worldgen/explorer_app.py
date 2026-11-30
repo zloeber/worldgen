@@ -38,9 +38,7 @@ KNOWLEDGE_LIMIT = 200
 STATUS_CHOICES = ("accepted", "candidate", "conflicting", "observed", "recorded", "ingested", "proposed", "rejected")
 
 # Sections whose real views arrive in later slices; they render a stub so navigation never dead-ends.
-PLACEHOLDER_SECTIONS = {
-    "recipes": "Recipes",
-}
+PLACEHOLDER_SECTIONS: dict[str, str] = {}
 NAV_ITEMS = [
     ("overview", "Overview", "/"),
     ("knowledge", "Knowledge", "/knowledge"),
@@ -49,6 +47,7 @@ NAV_ITEMS = [
     ("sources", "Sources", "/sources"),
     ("proposals", "Proposals", "/proposals"),
     ("contexts", "Contexts", "/contexts"),
+    ("recipes", "Recipes", "/recipes"),
 ] + [(key, label, f"/{key}") for key, label in PLACEHOLDER_SECTIONS.items()]
 
 
@@ -495,6 +494,21 @@ def create_app(world_path: Path) -> Starlette:
             record_json=json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False),
         )
 
+    async def recipes_page(request: Request) -> Response:
+        world = request.app.state.world_path
+        executions = sorted(
+            (e for e in explorer_query.list_recipe_executions(world) if isinstance(e, dict)),
+            key=lambda e: str(e.get("started_at") or ""),
+            reverse=True,
+        )
+        return render(
+            request,
+            "recipes.html",
+            "recipes",
+            catalog=explorer_query.list_recipe_catalog(world),
+            executions=executions,
+        )
+
     def placeholder(key: str, label: str):
         async def page(request: Request) -> Response:
             return render(request, "placeholder.html", key, section=label)
@@ -521,6 +535,7 @@ def create_app(world_path: Path) -> Starlette:
         Route("/contexts/compile", compile_page, methods=["GET"]),
         Route("/contexts/compile", compile_post, methods=["POST"]),
         Route("/contexts/{context_id}", context_page, methods=["GET"]),
+        Route("/recipes", recipes_page, methods=["GET"], name="recipes"),
         Route("/graph", graph_page, methods=["GET"], name="graph"),
         Route("/api/neighborhood", neighborhood_api, methods=["GET"]),
         *(

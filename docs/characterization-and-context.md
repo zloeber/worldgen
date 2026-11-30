@@ -8,7 +8,7 @@ init -> characterize -> (template) -> ingest/records -> discover constructs -> r
 
 Everything here is local, filesystem-native, and deterministic by default. A model (LiteLLM, for example an Ollama server) is optional for characterization wording and construct discovery. It is never required, and `compile-context` never calls one. Nothing is accepted automatically: characterization, template applications, and constructs are all **proposals** that a human accepts or rejects.
 
-Status: **implemented** for characterization, templates, construct discovery, review accept/reject, and context compilation. **Deferred:** the World Explorer web UI, model-assisted context refinement, `reconcile-claims`, and transactional multi-file recipe writes.
+Status: **implemented** for characterization, templates, construct discovery, review accept/reject, and context compilation. The World Explorer web UI is also implemented (section 8). **Deferred:** model-assisted context refinement, `reconcile-claims`, and transactional multi-file recipe writes.
 
 ## 1. Workflows
 
@@ -137,7 +137,7 @@ Compilation keeps `status`, `interpretation_level`, `confidence`, `source_id`, `
 
 ## 8. World Explorer
 
-Design and plan: `docs/superpowers/specs/2026-11-29-world-explorer-design.md`, `docs/superpowers/plans/2026-11-29-world-explorer.md`. Implementation is in progress on a feature branch (`explorer_query` and optional `worldgen[explorer]` extra). Until `worldgen explore-ui` ships, use the CLI workflows above. The Explorer must consume the same services and files—no second persistence layer.
+Run `uv sync --extra explorer` then `worldgen explore-ui PATH [--host 127.0.0.1] [--port 8765] [--open]`. The Explorer browses knowledge, a bounded graph neighborhood, constructs, sources, proposals, Contexts, and read-only recipe history, and it can accept/reject proposals and compile Contexts through the same services as the CLI. Browsing never writes. Full guide: **`docs/world-explorer.md`**. Design and plan: `docs/superpowers/specs/2026-11-29-world-explorer-design.md`, `docs/superpowers/plans/2026-11-29-world-explorer.md`.
 
 ## 9. Agent prompts
 

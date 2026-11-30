@@ -99,11 +99,46 @@ def test_record_detail_unknown_is_404(client: TestClient) -> None:
     assert client.get("/records/..%2Fworld.json").status_code == 404
 
 
-@pytest.mark.parametrize("path", ["/recipes"])
-def test_placeholder_sections_return_200(client: TestClient, path: str) -> None:
-    response = client.get(path)
+def test_recipes_page_lists_catalog_and_history(client: TestClient, world: Path) -> None:
+    from worldgen.utils import write_json
+
+    write_json(
+        world / "recipes" / "executions" / "recipe-exec-older.json",
+        {
+            "execution_id": "recipe-exec-older",
+            "recipe_id": "seed-foundation",
+            "recipe_version": "1.0.0",
+            "status": "completed",
+            "started_at": "2026-01-01T00:00:00Z",
+            "proposed_mutations": ["world.json"],
+        },
+    )
+    write_json(
+        world / "recipes" / "executions" / "recipe-exec-newer.json",
+        {
+            "execution_id": "recipe-exec-newer",
+            "recipe_id": "ingest-source",
+            "status": "failed",
+            "started_at": "2026-02-01T00:00:00Z",
+            "failure": "boom <b>bad</b>",
+        },
+    )
+    response = client.get("/recipes")
     assert response.status_code == 200
-    assert "next slice" in response.text
+    text = response.text
+    assert "seed-foundation" in text
+    assert "compile-context" in text
+    assert "implemented" in text and "planned" in text
+    assert text.index("recipe-exec-newer") < text.index("recipe-exec-older")
+    assert "boom &lt;b&gt;bad&lt;/b&gt;" in text
+    assert "<form" not in text
+    assert client.post("/recipes").status_code == 405
+
+
+def test_recipes_page_empty_history(client: TestClient) -> None:
+    response = client.get("/recipes")
+    assert response.status_code == 200
+    assert "No recipe executions recorded yet." in response.text
 
 
 def test_get_routes_do_not_mutate_world(client: TestClient, world: Path) -> None:

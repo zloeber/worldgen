@@ -388,3 +388,32 @@ def list_contexts(world_path: Path) -> list[dict]:
 def list_recipe_executions(world_path: Path) -> list[dict]:
     """Recipe execution history records (thin wrap of ``recipes.list_execution_history``; read-only)."""
     return _recipes.list_execution_history(world_path)
+
+
+def list_recipe_catalog(world_path: Path) -> list[dict]:
+    """Recipe catalog definitions keyed like ``recipes.recipe_catalog_by_id`` but without writing to the World.
+
+    ``recipe_catalog_by_id`` seeds missing definition files, which a GET must not do. This reads on-disk
+    definitions when present and falls back to the built-in catalog, mirroring ``ensure_recipe_catalog`` promotion
+    (a built-in ``implemented`` recipe wins over an on-disk ``planned`` one). Sorted by id.
+    """
+    catalog = {d["id"]: d for d in _recipes.initial_recipe_catalog()}
+    definitions_dir = world_path / "recipes" / "definitions"
+    if definitions_dir.is_dir():
+        for path in sorted(definitions_dir.glob("*.json")):
+            try:
+                definition = read_json(path)
+            except (OSError, ValueError):
+                continue
+            rid = definition.get("id") if isinstance(definition, dict) else None
+            if not isinstance(rid, str):
+                continue
+            builtin = catalog.get(rid)
+            if (
+                builtin is not None
+                and builtin.get("implementation_status") == "implemented"
+                and definition.get("implementation_status") == "planned"
+            ):
+                continue
+            catalog[rid] = definition
+    return [catalog[key] for key in sorted(catalog)]

@@ -1,0 +1,203 @@
+"""Read-only query facade for the World Explorer.
+
+Canonical JSON files are the source of truth. When ``indexes/sqlite/world.db`` exists it is used (read-only) for
+kind/status counts and for pre-filtering search candidates; record bodies always come from the canonical files.
+Nothing in this module writes to the World.
+"""
+
+from __future__ import annotations
+
+import re
+import sqlite3
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from .utils import read_json
+
+INDEX_RELATIVE = Path("indexes") / "sqlite" / "world.db"
+_SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+_TITLE_FIELDS = ("label", "title", "name", "display_name")
+
+
+@dataclass(frozen=True)
+class Overview:
+    world_id: str
+    name: str
+    description: str
+    definition: dict | None
+    foundation: dict | None
+    counts: dict[str, int]  # kind -> count
+    proposal_status_counts: dict[str, int]
+    open_questions: list[str]
+    source_count: int
+    index_available: bool
+
+
+def _index_path(world_path: Path) -> Path | None:
+    path = world_path / INDEX_RELATIVE
+    return path if path.is_file() else None
+
+
+def _connect_readonly(db_path: Path) -> sqlite3.Connection:
+    return sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)
+
+
+def _iter_record_files(world_path: Path) -> Iterator[tuple[Path, dict[str, Any]]]:
+    """Yield canonical records using the same inclusion rules as the indexer, in deterministic order."""
+    for file in sorted(world_path.rglob("*.json")):
+        rel = file.relative_to(world_path)
+        if rel.parts[:2] in (("indexes", "sqlite"), ("sources", "raw")):
+            continue
+        try:
+            record = read_json(file)
+        except (OSError, ValueError):
+            continue
+        if isinstance(record, dict) and "id" in record and "kind" in record:
+            yield file, record
+
+
+def _read_world(world_path: Path) -> dict[str, Any]:
+    world_file = world_path / "world.json"
+    if not world_file.is_file():
+        raise FileNotFoundError(f"not a World: {world_path}")
+    return read_json(world_file)
+
+
+def _index_rows(world_path: Path) -> list[tuple[str, str, str]] | None:
+    """Return (id, kind, status) rows from the index, or None when the index is absent/unreadable."""
+    db_path = _index_path(world_path)
+    if db_path is None:
+        return None
+    try:
+        conn = _connect_readonly(db_path)
+        try:
+            return [(r[0], r[1], r[2]) for r in conn.execute("SELECT id, kind, status FROM records")]
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return None
+
+
+def _kind_status_pairs(world_path: Path) -> tuple[list[tuple[str, str]], bool]:
+    rows = _index_rows(world_path)
+    if rows is not None:
+        return [(kind, status) for _, kind, status in rows], True
+    return [(r["kind"], r.get("status", "unknown")) for _, r in _iter_record_files(world_path)], False
+
+
+def overview(world_path: Path) -> Overview:
+    world = _read_world(world_path)
+    pairs, index_available = _kind_status_pairs(world_path)
+    counts = Counter(kind for kind, _ in pairs if kind != "World")
+    proposal_status = Counter(status for kind, status in pairs if kind == "Proposal")
+    definition = world.get("definition") if isinstance(world.get("definition"), dict) else None
+    foundation = world.get("foundation") if isinstance(world.get("foundation"), dict) else None
+    questions: list[str] = []
+    for source in (definition, foundation):
+        raw = (source or {}).get("open_questions")
+        if isinstance(raw, list):
+            questions.extend(q for q in raw if isinstance(q, str) and q not in questions)
+    return Overview(
+        world_id=str(world.get("id", "")),
+        name=str(world.get("name", "")),
+        description=str(world.get("description", "")),
+        definition=definition,
+        foundation=foundation,
+        counts=dict(sorted(counts.items())),
+        proposal_status_counts=dict(sorted(proposal_status.items())),
+        open_questions=questions,
+        source_count=counts.get("Source", 0),
+        index_available=index_available,
+    )
+
+
+def _strings(value: Any) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+
+
+def _title(record: dict[str, Any]) -> str:
+    for field in _TITLE_FIELDS:
+        if isinstance(record.get(field), str) and record[field]:
+            return record[field]
+    if record.get("predicate") and record.get("object_text"):
+        return f"{record['predicate']}: {record['object_text']}"
+    return str(record["id"])
+
+
+def _summary(record: dict[str, Any]) -> dict[str, Any]:
+    summary = {
+        "id": record["id"],
+        "kind": record["kind"],
+        "status": record.get("status", "unknown"),
+        "title": _title(record),
+    }
+    if "label" in record:
+        summary["label"] = record["label"]
+    return summary
+
+
+def search(
+    world_path: Path,
+    q: str,
+    *,
+    kinds: list[str] | None = None,
+    status: str | None = None,
+    limit: int = 50,
+) -> list[dict]:
+    """Case-insensitive substring search over every string field of canonical records.
+
+    Results are ordered by (kind, id). An empty query matches everything (subject to filters).
+    """
+    needle = q.strip().lower()
+    kind_filter = set(kinds) if kinds else None
+    allowed_ids: set[str] | None = None
+    rows = _index_rows(world_path)
+    if rows is not None:
+        allowed_ids = {
+            rid
+            for rid, kind, row_status in rows
+            if (kind_filter is None or kind in kind_filter) and (status is None or row_status == status)
+        }
+    matches: list[dict[str, Any]] = []
+    for _, record in _iter_record_files(world_path):
+        if record["kind"] == "World":
+            continue
+        if allowed_ids is not None and record["id"] not in allowed_ids:
+            continue
+        if kind_filter is not None and record["kind"] not in kind_filter:
+            continue
+        if status is not None and record.get("status", "unknown") != status:
+            continue
+        if needle and not any(needle in text.lower() for text in _strings(record)):
+            continue
+        matches.append(_summary(record))
+    matches.sort(key=lambda m: (m["kind"], m["id"]))
+    return matches[: max(limit, 0)]
+
+
+def get_record(world_path: Path, record_id: str) -> dict:
+    """Return the canonical record whose file is ``<record_id>.json``; raises FileNotFoundError otherwise."""
+    if not isinstance(record_id, str) or not _SAFE_ID.match(record_id) or ".." in record_id:
+        raise FileNotFoundError(record_id)
+    target = f"{record_id}.json"
+    for file in sorted(world_path.rglob(target)):
+        rel = file.relative_to(world_path)
+        if rel.parts[:2] in (("indexes", "sqlite"), ("sources", "raw")) or not file.is_file():
+            continue
+        try:
+            record = read_json(file)
+        except (OSError, ValueError):
+            continue
+        if isinstance(record, dict) and record.get("id") == record_id and "kind" in record:
+            return record
+    raise FileNotFoundError(record_id)

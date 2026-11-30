@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Context · Worldgen Explorer{% endblock %}
+{% block content %}
+<p><a href="/contexts">&larr; Contexts</a></p>
+<h1>{{ record.get("purpose") or record.id }}</h1>
+<p>
+  <span class="tag">context</span>
+  <span class="status status-{{ record.get('status', 'unknown') }}">{{ record.get("status", "unknown") }}</span>
+  <code>{{ record.id }}</code>
+</p>
+
+<h2>Summary</h2>
+<dl>
+  <dt>Compiled at</dt><dd>{{ compilation.get("compiled_at", record.get("created_at", "")) }}</dd>
+  <dt>World state fingerprint</dt><dd><code>{{ compilation.get("state_fingerprint", "") }}</code></dd>
+  {% if compilation.get("limits") %}
+  <dt>Limits</dt><dd>{% for key, value in compilation.limits.items() %}{{ key }}={{ value }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+  {% endif %}
+  {% if compilation.get("input_entity_ids") %}
+  <dt>Explicit entities</dt><dd>{% for i in compilation.input_entity_ids %}<a href="/records/{{ i | urlencode }}"><code>{{ i }}</code></a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+  {% endif %}
+  {% for label, count in counts %}<dt>{{ label }}</dt><dd>{{ count }}</dd>{% endfor %}
+</dl>
+{% if record.get("entity_ids") %}
+<p class="muted">Entities:
+  {% for i in record.entity_ids %}<a href="/records/{{ i | urlencode }}"><code>{{ i }}</code></a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+{% endif %}
+{% if epistemic_notes %}
+<div class="notice"><strong>Epistemic notes</strong>
+  <ul class="plain">{% for note in epistemic_notes %}<li>{{ note }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if missing_knowledge %}
+<h2>Missing knowledge</h2>
+<ul>{% for item in missing_knowledge %}<li>{{ item }}</li>{% endfor %}</ul>
+{% endif %}
+
+<h2>Markdown</h2>
+{% if markdown is not none %}
+<pre class="json">{{ markdown }}</pre>
+{% else %}
+<p class="muted">Markdown file is missing for this context (<code>contexts/{{ record.id }}.md</code>).</p>
+{% endif %}
+
+<h2>Canonical record</h2>
+<details><summary>Show JSON</summary><pre class="json">{{ record_json }}</pre></details>
+{% endblock %}

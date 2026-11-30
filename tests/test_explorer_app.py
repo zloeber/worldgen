@@ -99,7 +99,7 @@ def test_record_detail_unknown_is_404(client: TestClient) -> None:
     assert client.get("/records/..%2Fworld.json").status_code == 404
 
 
-@pytest.mark.parametrize("path", ["/proposals", "/context", "/recipes"])
+@pytest.mark.parametrize("path", ["/recipes"])
 def test_placeholder_sections_return_200(client: TestClient, path: str) -> None:
     response = client.get(path)
     assert response.status_code == 200
@@ -122,7 +122,7 @@ def test_get_routes_do_not_mutate_world(client: TestClient, world: Path) -> None
         "/sources",
         "/sources/src-runbook",
         "/proposals",
-        "/context",
+        "/contexts",
         "/recipes",
     ]:
         client.get(path)

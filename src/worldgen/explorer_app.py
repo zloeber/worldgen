@@ -1,20 +1,22 @@
-"""Read-only Starlette app for the World Explorer.
+"""Starlette app for the World Explorer.
 
-Every route is a GET that renders from :mod:`worldgen.explorer_query`; nothing here writes to the World.
-Requires the optional ``explorer`` extra (``pip install 'worldgen[explorer]'`` / ``uv sync --extra explorer``).
+Browsing routes are GETs that render from :mod:`worldgen.explorer_query` and never write to the World. The only
+mutations are explicit, same-origin form POSTs that call the existing services: ``review.accept_proposal`` /
+``reject_proposal`` and ``context.compile_context``. Requires the optional ``explorer`` extra (``pip install 'worldgen[explorer]'`` / ``uv sync --extra explorer``).
 """
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 try:
     from starlette.applications import Starlette
     from starlette.exceptions import HTTPException
     from starlette.requests import Request
-    from starlette.responses import JSONResponse, Response
+    from starlette.responses import JSONResponse, RedirectResponse, Response
     from starlette.routing import Mount, Route
     from starlette.staticfiles import StaticFiles
     from starlette.templating import Jinja2Templates
@@ -24,7 +26,9 @@ except ImportError as exc:  # pragma: no cover - exercised only without the extr
         "Install them with `pip install 'worldgen[explorer]'` or `uv sync --extra explorer`."
     ) from exc
 
-from . import explorer_query
+from . import context as _context
+from . import explorer_query, review
+from .utils import read_json
 
 PACKAGE_DIR = Path(__file__).parent
 TEMPLATES_DIR = PACKAGE_DIR / "explorer_templates"
@@ -35,8 +39,6 @@ STATUS_CHOICES = ("accepted", "candidate", "conflicting", "observed", "recorded"
 
 # Sections whose real views arrive in later slices; they render a stub so navigation never dead-ends.
 PLACEHOLDER_SECTIONS = {
-    "proposals": "Proposals",
-    "context": "Context",
     "recipes": "Recipes",
 }
 NAV_ITEMS = [
@@ -45,6 +47,8 @@ NAV_ITEMS = [
     ("graph", "Graph", "/graph"),
     ("constructs", "Constructs", "/constructs"),
     ("sources", "Sources", "/sources"),
+    ("proposals", "Proposals", "/proposals"),
+    ("contexts", "Contexts", "/contexts"),
 ] + [(key, label, f"/{key}") for key, label in PLACEHOLDER_SECTIONS.items()]
 
 
@@ -60,6 +64,10 @@ GRAPH_MAX_HOPS = 3
 GRAPH_DEFAULT_NODES, GRAPH_DEFAULT_EDGES = 80, 160
 GRAPH_HARD_NODES, GRAPH_HARD_EDGES = 200, 400
 _TRUE = {"1", "true", "on", "yes"}
+
+MAX_FORM_BYTES = 32 * 1024
+MAX_NOTE_CHARS = 2000
+_SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 class _BadParam(ValueError):
@@ -98,6 +106,55 @@ def _neighborhood_args(params) -> dict:
         "max_nodes": _int(params, "max_nodes", GRAPH_DEFAULT_NODES, 1, GRAPH_HARD_NODES),
         "max_edges": _int(params, "max_edges", GRAPH_DEFAULT_EDGES, 0, GRAPH_HARD_EDGES),
     }
+
+
+class _FormError(Exception):
+    def __init__(self, status_code: int, detail: str) -> None:
+        super().__init__(detail)
+        self.status_code = status_code
+        self.detail = detail
+
+
+def _check_same_origin(request: Request) -> None:
+    """Reject cross-site form posts. Requests without Origin/Sec-Fetch-Site (CLI clients, tests) are allowed."""
+    site = request.headers.get("sec-fetch-site")
+    if site is not None and site not in ("same-origin", "none"):
+        raise _FormError(403, "Cross-site requests are not allowed.")
+    origin = request.headers.get("origin")
+    if origin is not None and (origin == "null" or urlsplit(origin).netloc != request.headers.get("host", "")):
+        raise _FormError(403, "Cross-origin requests are not allowed.")
+
+
+async def _read_form(request: Request) -> dict[str, str]:
+    """Same-origin check plus a bounded urlencoded form parse (first value wins)."""
+    _check_same_origin(request)
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > MAX_FORM_BYTES:
+            raise _FormError(413, "Form is too large.")
+    try:
+        parsed = parse_qs(body.decode("utf-8"), keep_blank_values=True, max_num_fields=50)
+    except (UnicodeDecodeError, ValueError):
+        raise _FormError(400, "Malformed form body.") from None
+    return {key: values[0] for key, values in parsed.items() if values}
+
+
+def _optional_limit(form: dict[str, str], name: str, default: int) -> int:
+    raw = form.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be an integer") from None
+    if value < 1:
+        raise ValueError(f"{name} must be at least 1")
+    return value
+
+
+def _split_ids(raw: str) -> list[str]:
+    return sorted({part for part in re.split(r"[\s,]+", raw) if part})
 
 
 def _parse_kinds(values: list[str]) -> list[str]:
@@ -307,6 +364,137 @@ def create_app(world_path: Path) -> Starlette:
             api_query=urlencode({k: str(v).lower() if isinstance(v, bool) else v for k, v in form.items()}),
         )
 
+    def _proposal_or_404(world: Path, proposal_id: str) -> dict:
+        if not _SAFE_ID.match(proposal_id) or not (world / "proposals" / f"{proposal_id}.json").is_file():
+            raise HTTPException(status_code=404, detail=f"No proposal with id {proposal_id!r}")
+        record = read_json(world / "proposals" / f"{proposal_id}.json")
+        if not isinstance(record, dict) or record.get("kind") != "Proposal":
+            raise HTTPException(status_code=404, detail=f"No proposal with id {proposal_id!r}")
+        return record
+
+    async def proposals_page(request: Request) -> Response:
+        status = request.query_params.get("status", "").strip() or None
+        world = request.app.state.world_path
+        every = explorer_query.list_proposals(world)
+        statuses = {p["status"] for p in every} | ({status} if status else set())
+        return render(
+            request,
+            "proposals.html",
+            "proposals",
+            proposals=[p for p in every if status is None or p["status"] == status],
+            selected_status=status or "",
+            status_choices=sorted(statuses),
+        )
+
+    async def proposal_page(request: Request) -> Response:
+        record = _proposal_or_404(request.app.state.world_path, request.path_params["proposal_id"])
+        body = record.get("body") if isinstance(record.get("body"), dict) else {}
+        decision = record.get("decision") if isinstance(record.get("decision"), dict) else None
+        return render(
+            request,
+            "proposal_detail.html",
+            "proposals",
+            record=record,
+            body=body,
+            decision=decision,
+            evidence_ids=_str_list(record.get("evidence_ids")),
+            reviewable=record.get("status") == "proposed",
+            is_construct=record.get("proposal_type") == "semantic_construct",
+            record_json=json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False),
+        )
+
+    def _decide(action):
+        async def endpoint(request: Request) -> Response:
+            world = request.app.state.world_path
+            proposal_id = request.path_params["proposal_id"]
+            try:
+                form = await _read_form(request)
+            except _FormError as exc:
+                raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
+            _proposal_or_404(world, proposal_id)
+            note = form.get("note", "").strip()[:MAX_NOTE_CHARS] or None
+            try:
+                action(world, proposal_id, decision_note=note)
+            except FileNotFoundError:
+                raise HTTPException(status_code=404, detail=f"No proposal with id {proposal_id!r}") from None
+            except ValueError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from None
+            except RuntimeError as exc:
+                raise HTTPException(status_code=500, detail=str(exc)) from None
+            return RedirectResponse(f"/proposals/{proposal_id}", status_code=303)
+
+        return endpoint
+
+    def compile_form(request: Request, status_code: int = 200, **context: object) -> Response:
+        context.setdefault("form", {})
+        context.setdefault("error", None)
+        return render(
+            request,
+            "contexts.html",
+            "contexts",
+            status_code=status_code,
+            contexts=explorer_query.list_contexts(request.app.state.world_path),
+            **context,
+        )
+
+    async def contexts_page(request: Request) -> Response:
+        return compile_form(request)
+
+    async def compile_page(request: Request) -> Response:
+        return compile_form(request)
+
+    async def compile_post(request: Request) -> Response:
+        world = request.app.state.world_path
+        try:
+            form = await _read_form(request)
+        except _FormError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
+        try:
+            record = _context.compile_context(
+                world,
+                form.get("purpose", ""),
+                entity_ids=_split_ids(form.get("entity_ids", "")) or None,
+                max_entities=_optional_limit(form, "max_entities", _context.DEFAULT_MAX_ENTITIES),
+                max_assertions=_optional_limit(form, "max_assertions", _context.DEFAULT_MAX_ASSERTIONS),
+            )
+        except ValueError as exc:
+            return compile_form(request, 400, form=form, error=str(exc))
+        return RedirectResponse(f"/contexts/{record['id']}", status_code=303)
+
+    async def context_page(request: Request) -> Response:
+        context_id = request.path_params["context_id"]
+        world = request.app.state.world_path
+        path = world / "contexts" / f"{context_id}.json"
+        record = read_json(path) if _SAFE_ID.match(context_id) and path.is_file() else None
+        if not isinstance(record, dict) or record.get("id") != context_id:
+            raise HTTPException(status_code=404, detail=f"No context with id {context_id!r}")
+        md_path = world / "contexts" / f"{context_id}.md"
+        markdown = md_path.read_text(encoding="utf-8") if md_path.is_file() else None
+        compilation = record.get("compilation") if isinstance(record.get("compilation"), dict) else {}
+        counts = [
+            (label, len(record[key]))
+            for key, label in (
+                ("entity_ids", "Entities"),
+                ("assertion_ids", "Assertions"),
+                ("relationship_ids", "Relationships"),
+                ("evidence_ids", "Evidence"),
+                ("construct_ids", "Constructs"),
+            )
+            if isinstance(record.get(key), list)
+        ]
+        return render(
+            request,
+            "context_detail.html",
+            "contexts",
+            record=record,
+            compilation=compilation,
+            counts=counts,
+            markdown=markdown,
+            missing_knowledge=_str_list(record.get("missing_knowledge")),
+            epistemic_notes=_str_list(record.get("epistemic_notes")),
+            record_json=json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False),
+        )
+
     def placeholder(key: str, label: str):
         async def page(request: Request) -> Response:
             return render(request, "placeholder.html", key, section=label)
@@ -325,6 +513,14 @@ def create_app(world_path: Path) -> Starlette:
         Route("/constructs/{construct_id}", construct_page, methods=["GET"]),
         Route("/sources", sources_page, methods=["GET"]),
         Route("/sources/{source_id}", source_page, methods=["GET"]),
+        Route("/proposals", proposals_page, methods=["GET"], name="proposals"),
+        Route("/proposals/{proposal_id}", proposal_page, methods=["GET"]),
+        Route("/proposals/{proposal_id}/accept", _decide(review.accept_proposal), methods=["POST"]),
+        Route("/proposals/{proposal_id}/reject", _decide(review.reject_proposal), methods=["POST"]),
+        Route("/contexts", contexts_page, methods=["GET"], name="contexts"),
+        Route("/contexts/compile", compile_page, methods=["GET"]),
+        Route("/contexts/compile", compile_post, methods=["POST"]),
+        Route("/contexts/{context_id}", context_page, methods=["GET"]),
         Route("/graph", graph_page, methods=["GET"], name="graph"),
         Route("/api/neighborhood", neighborhood_api, methods=["GET"]),
         *(

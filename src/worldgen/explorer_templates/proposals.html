@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Proposals · Worldgen Explorer{% endblock %}
+{% block content %}
+<h1>Proposals</h1>
+<p class="muted">Proposals are suggestions, not knowledge. Nothing becomes accepted until a human reviews it.</p>
+<form method="get" action="/proposals" class="filters">
+  <label>Status
+    <select name="status">
+      <option value="">Any</option>
+      {% for status in status_choices %}
+      <option value="{{ status }}"{% if status == selected_status %} selected{% endif %}>{{ status }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Filter</button>
+  <a href="/proposals">Reset</a>
+</form>
+
+{% if proposals %}
+<p class="muted">{{ proposals | length }} proposal{{ "" if proposals | length == 1 else "s" }}</p>
+<table>
+  <thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Id</th></tr></thead>
+  <tbody>
+  {% for p in proposals %}
+    <tr>
+      <td><a href="/proposals/{{ p.id | urlencode }}">{{ p.title }}</a></td>
+      <td>{{ p.proposal_type or "" }}</td>
+      <td><span class="status status-{{ p.status }}">{{ p.status }}</span></td>
+      <td><code>{{ p.id }}</code></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No proposals{% if selected_status %} with status {{ selected_status }}{% endif %}.</p>
+{% endif %}
+{% endblock %}

@@ -45,3 +45,10 @@ dd { margin: 0 0 .4rem 1rem; }
 #graph-svg a { cursor: pointer; }
 .legend { font-size: .85rem; color: var(--muted); }
 .notice { border: 1px solid #bf8700; background: #fff8c5; border-radius: 6px; padding: .4rem .75rem; }
+.review-form, .compile-form { display: flex; flex-direction: column; gap: .6rem; max-width: 32rem; margin: .75rem 0; }
+.review-form label, .compile-form label { display: flex; flex-direction: column; font-size: .85rem; color: var(--muted); }
+textarea { font: inherit; padding: .3rem .5rem; }
+.actions { display: flex; gap: .5rem; }
+button.accept { background: #1a7f37; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+button.reject { background: #a40e26; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+.compile-form button[type=submit] { background: var(--accent); color: #fff; border: 0; border-radius: 6px; cursor: pointer; }

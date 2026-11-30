@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from urllib.parse import urlencode
 
 try:
     from starlette.applications import Starlette
     from starlette.exceptions import HTTPException
     from starlette.requests import Request
-    from starlette.responses import Response
+    from starlette.responses import JSONResponse, Response
     from starlette.routing import Mount, Route
     from starlette.staticfiles import StaticFiles
     from starlette.templating import Jinja2Templates
@@ -34,16 +35,59 @@ STATUS_CHOICES = ("accepted", "candidate", "conflicting", "observed", "recorded"
 
 # Sections whose real views arrive in later slices; they render a stub so navigation never dead-ends.
 PLACEHOLDER_SECTIONS = {
-    "graph": "Graph",
     "constructs": "Constructs",
     "sources": "Sources",
     "proposals": "Proposals",
     "context": "Context",
     "recipes": "Recipes",
 }
-NAV_ITEMS = [("overview", "Overview", "/"), ("knowledge", "Knowledge", "/knowledge")] + [
+NAV_ITEMS = [("overview", "Overview", "/"), ("knowledge", "Knowledge", "/knowledge"), ("graph", "Graph", "/graph")] + [
     (key, label, f"/{key}") for key, label in PLACEHOLDER_SECTIONS.items()
 ]
+
+
+GRAPH_MAX_HOPS = 3
+GRAPH_DEFAULT_NODES, GRAPH_DEFAULT_EDGES = 80, 160
+GRAPH_HARD_NODES, GRAPH_HARD_EDGES = 200, 400
+_TRUE = {"1", "true", "on", "yes"}
+
+
+class _BadParam(ValueError):
+    pass
+
+
+def _flag(params, name: str, default: bool) -> bool:
+    raw = params.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in _TRUE
+
+
+def _int(params, name: str, default: int, low: int, high: int) -> int:
+    raw = params.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise _BadParam(f"{name} must be an integer") from None
+    return max(low, min(high, value))
+
+
+def _neighborhood_args(params) -> dict:
+    """Parse and clamp neighborhood query parameters (shared by the page and the JSON API)."""
+    focus_id = params.get("focus_id", "").strip()
+    if not focus_id:
+        raise _BadParam("focus_id is required")
+    return {
+        "focus_id": focus_id,
+        "hops": _int(params, "hops", 1, 1, GRAPH_MAX_HOPS),
+        "include_co_occurrence": _flag(params, "include_co_occurrence", False),
+        "include_inferred": _flag(params, "include_inferred", True),
+        "include_rejected": _flag(params, "include_rejected", False),
+        "max_nodes": _int(params, "max_nodes", GRAPH_DEFAULT_NODES, 1, GRAPH_HARD_NODES),
+        "max_edges": _int(params, "max_edges", GRAPH_DEFAULT_EDGES, 0, GRAPH_HARD_EDGES),
+    }
 
 
 def _parse_kinds(values: list[str]) -> list[str]:
@@ -104,6 +148,48 @@ def create_app(world_path: Path) -> Starlette:
             record_json=json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False),
         )
 
+    async def neighborhood_api(request: Request) -> Response:
+        try:
+            args = _neighborhood_args(request.query_params)
+            data = explorer_query.neighborhood(request.app.state.world_path, **args)
+        except _BadParam as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        except FileNotFoundError:
+            return JSONResponse({"error": f"No graphable record with id {args['focus_id']!r}"}, status_code=404)
+        return JSONResponse(data)
+
+    async def graph_page(request: Request) -> Response:
+        params = request.query_params
+        form = {
+            "focus_id": params.get("focus_id", "").strip(),
+            "hops": 1,
+            "include_co_occurrence": _flag(params, "include_co_occurrence", False),
+            "include_inferred": _flag(params, "include_inferred", True),
+            "include_rejected": _flag(params, "include_rejected", False),
+            "max_nodes": GRAPH_DEFAULT_NODES,
+            "max_edges": GRAPH_DEFAULT_EDGES,
+        }
+        data = None
+        if form["focus_id"]:
+            try:
+                args = _neighborhood_args(params)
+                form.update({k: v for k, v in args.items() if k != "focus_id"})
+                data = explorer_query.neighborhood(request.app.state.world_path, **args)
+            except _BadParam as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from None
+            except FileNotFoundError:
+                raise HTTPException(
+                    status_code=404, detail=f"No graphable record with id {form['focus_id']!r}"
+                ) from None
+        return render(
+            request,
+            "graph.html",
+            "graph",
+            form=form,
+            data=data,
+            api_query=urlencode({k: str(v).lower() if isinstance(v, bool) else v for k, v in form.items()}),
+        )
+
     def placeholder(key: str, label: str):
         async def page(request: Request) -> Response:
             return render(request, "placeholder.html", key, section=label)
@@ -118,6 +204,8 @@ def create_app(world_path: Path) -> Starlette:
         Route("/", overview_page, methods=["GET"]),
         Route("/knowledge", knowledge_page, methods=["GET"]),
         Route("/records/{record_id}", record_page, methods=["GET"]),
+        Route("/graph", graph_page, methods=["GET"], name="graph"),
+        Route("/api/neighborhood", neighborhood_api, methods=["GET"]),
         *(
             Route(f"/{key}", placeholder(key, label), methods=["GET"], name=key)
             for key, label in PLACEHOLDER_SECTIONS.items()

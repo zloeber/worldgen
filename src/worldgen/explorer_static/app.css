@@ -30,3 +30,18 @@ ul.plain { list-style: none; padding: 0; }
 dl.nested { margin: 0; }
 dt { font-weight: 600; }
 dd { margin: 0 0 .4rem 1rem; }
+.graph-wrap { border: 1px solid var(--line); border-radius: 6px; background: var(--soft); }
+#graph-svg { display: block; width: 100%; height: 28rem; }
+#graph-svg .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+#graph-svg .edge-co_occurrence { stroke-dasharray: 2 4; }
+#graph-svg .edge-inferred { stroke-dasharray: 6 4; }
+#graph-svg .edge-rejected { stroke: #cf222e; }
+#graph-svg .node circle { fill: #fff; stroke: #57606a; stroke-width: 2; }
+#graph-svg .node.status-accepted circle { stroke: #2da44e; }
+#graph-svg .node.status-candidate circle, #graph-svg .node.status-proposed circle { stroke: #bf8700; }
+#graph-svg .node.status-rejected circle, #graph-svg .node.status-conflicting circle { stroke: #cf222e; }
+#graph-svg .node.focus circle { fill: #ddf4ff; stroke-width: 4; }
+#graph-svg .node text { font-size: 11px; fill: var(--fg); text-anchor: middle; pointer-events: none; }
+#graph-svg a { cursor: pointer; }
+.legend { font-size: .85rem; color: var(--muted); }
+.notice { border: 1px solid #bf8700; background: #fff8c5; border-radius: 6px; padding: .4rem .75rem; }

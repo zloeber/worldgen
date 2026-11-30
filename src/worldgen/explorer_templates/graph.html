@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Graph · Worldgen Explorer{% endblock %}
+{% block head %}<script src="/static/htmx.min.js" defer></script>{% endblock %}
+{% block content %}
+<h1>Graph</h1>
+<form method="get" action="/graph" class="filters">
+  <label>Focus (entity or construct id)
+    <input type="text" name="focus_id" value="{{ form.focus_id }}" placeholder="e-plex" required>
+  </label>
+  <label>Hops
+    <select name="hops">
+      {% for n in (1, 2, 3) %}<option value="{{ n }}"{% if n == form.hops %} selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Max nodes <input type="number" name="max_nodes" min="1" max="200" value="{{ form.max_nodes }}"></label>
+  <label>Max edges <input type="number" name="max_edges" min="0" max="400" value="{{ form.max_edges }}"></label>
+  <input type="hidden" name="include_inferred" value="false">
+  <label><span>Inferred</span><input type="checkbox" name="include_inferred" value="true"{% if form.include_inferred %} checked{% endif %}></label>
+  <input type="hidden" name="include_co_occurrence" value="false">
+  <label><span>Co-occurrence</span><input type="checkbox" name="include_co_occurrence" value="true"{% if form.include_co_occurrence %} checked{% endif %}></label>
+  <input type="hidden" name="include_rejected" value="false">
+  <label><span>Rejected</span><input type="checkbox" name="include_rejected" value="true"{% if form.include_rejected %} checked{% endif %}></label>
+  <button type="submit">Show graph</button>
+</form>
+
+{% if data %}
+<p class="muted">{{ data.nodes | length }} node{{ "" if data.nodes | length == 1 else "s" }},
+  {{ data.edges | length }} edge{{ "" if data.edges | length == 1 else "s" }} within {{ data.hops }} hop{{ "" if data.hops == 1 else "s" }} of <code>{{ data.focus_id }}</code>.
+  Co-occurrence edges are hidden unless opted in.</p>
+{% if data.truncated %}
+<p class="notice">Truncated: the node or edge cap was reached. Raise the caps or narrow the filters to see more.</p>
+{% endif %}
+<div class="graph-wrap">
+  <svg id="graph-svg" role="img" aria-label="Neighborhood graph of {{ data.focus_id }}"
+       data-src="/api/neighborhood?{{ api_query }}"></svg>
+</div>
+<p class="legend">Edge style: solid explicit, dashed inferred, dotted co-occurrence. Node outline: green accepted, amber candidate, red rejected/conflicting. Click a node to open its record.</p>
+<h2>Nodes</h2>
+<table>
+  <thead><tr><th>Title</th><th>Kind</th><th>Status</th><th>Hops</th></tr></thead>
+  <tbody>
+  {% for n in data.nodes %}
+    <tr>
+      <td><a href="/records/{{ n.id | urlencode }}">{{ n.title }}</a>{% if n.id == data.focus_id %} (focus){% endif %}</td>
+      <td>{{ n.kind }}</td>
+      <td><span class="status status-{{ n.status }}">{{ n.status }}</span></td>
+      <td class="num">{{ n.distance }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<h2>Edges</h2>
+{% if data.edges %}
+<table>
+  <thead><tr><th>From</th><th>Type</th><th>To</th><th>Basis</th></tr></thead>
+  <tbody>
+  {% for e in data.edges %}
+    <tr>
+      <td><a href="/records/{{ e.from_entity_id | urlencode }}">{{ e.from_entity_id }}</a></td>
+      <td><a href="/records/{{ e.id | urlencode }}">{{ e.relationship_type or "related" }}</a></td>
+      <td><a href="/records/{{ e.to_entity_id | urlencode }}">{{ e.to_entity_id }}</a></td>
+      <td>{{ e.relationship_basis }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No edges with the current filters.</p>
+{% endif %}
+<script src="/static/graph.js" defer></script>
+{% else %}
+<p class="muted">Enter an entity id to see its bounded neighborhood. The graph never loads the whole World; find ids in <a href="/knowledge?kinds=Entity">Knowledge</a>.</p>
+{% endif %}
+{% endblock %}

@@ -99,7 +99,7 @@ def test_record_detail_unknown_is_404(client: TestClient) -> None:
     assert client.get("/records/..%2Fworld.json").status_code == 404
 
 
-@pytest.mark.parametrize("path", ["/graph", "/constructs", "/sources", "/proposals", "/context", "/recipes"])
+@pytest.mark.parametrize("path", ["/constructs", "/sources", "/proposals", "/context", "/recipes"])
 def test_placeholder_sections_return_200(client: TestClient, path: str) -> None:
     response = client.get(path)
     assert response.status_code == 200
@@ -115,6 +115,8 @@ def test_get_routes_do_not_mutate_world(client: TestClient, world: Path) -> None
         "/knowledge?q=router&kinds=Entity&status=accepted",
         f"/records/{record['id']}",
         "/graph",
+        "/graph?focus_id=e-plex&hops=2",
+        "/api/neighborhood?focus_id=e-plex&include_co_occurrence=true",
         "/constructs",
         "/sources",
         "/proposals",
@@ -146,3 +148,67 @@ def test_overview_renders_definition_foundation_and_questions(world: Path) -> No
     assert "Track &lt;home&gt; infra" in response.text
     assert "storage" in response.text
     assert "Which NAS holds backups?" in response.text
+
+
+def _ids(items: list[dict]) -> set[str]:
+    return {item["id"] for item in items}
+
+
+def test_graph_page_loads_without_focus(client: TestClient) -> None:
+    response = client.get("/graph")
+    assert response.status_code == 200
+    assert 'name="focus_id"' in response.text
+    assert "/static/htmx.min.js" in response.text
+    assert client.get("/static/graph.js").status_code == 200
+    assert client.get("/static/htmx.min.js").status_code == 200
+
+
+def test_graph_page_with_focus_lists_nodes_linking_to_records(client: TestClient) -> None:
+    response = client.get("/graph", params={"focus_id": "e-plex"})
+    assert response.status_code == 200
+    assert "/records/e-nas" in response.text
+    assert "/api/neighborhood?" in response.text
+    assert "/static/graph.js" in response.text
+    assert "focus_id=e-plex" in response.text
+
+
+def test_graph_page_unknown_focus_is_404(client: TestClient) -> None:
+    assert client.get("/graph", params={"focus_id": "nope"}).status_code == 404
+
+
+def test_neighborhood_api_defaults_skip_co_occurrence(client: TestClient) -> None:
+    response = client.get("/api/neighborhood", params={"focus_id": "e-backup"})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/json")
+    data = response.json()
+    assert data["focus_id"] == "e-backup"
+    assert data["hops"] == 1
+    assert "r-backup-proxmox-co" not in _ids(data["edges"])
+    assert all(e["relationship_basis"] != "co_occurrence" for e in data["edges"])
+    opted = client.get("/api/neighborhood", params={"focus_id": "e-backup", "include_co_occurrence": "true"}).json()
+    assert "r-backup-proxmox-co" in _ids(opted["edges"])
+
+
+def test_neighborhood_api_respects_hops_and_caps(client: TestClient) -> None:
+    one = _ids(client.get("/api/neighborhood", params={"focus_id": "e-plex"}).json()["nodes"])
+    two = _ids(client.get("/api/neighborhood", params={"focus_id": "e-plex", "hops": 2}).json()["nodes"])
+    assert one < two
+    capped = client.get("/api/neighborhood", params={"focus_id": "e-plex", "max_nodes": 2}).json()
+    assert len(capped["nodes"]) == 2
+    assert capped["truncated"] is True
+    edge_capped = client.get("/api/neighborhood", params={"focus_id": "e-plex", "max_edges": 1}).json()
+    assert len(edge_capped["edges"]) == 1
+    assert edge_capped["truncated"] is True
+    huge = client.get("/api/neighborhood", params={"focus_id": "e-plex", "hops": 99, "max_nodes": 10**9}).json()
+    assert huge["hops"] == 3
+
+
+def test_neighborhood_api_bad_requests(client: TestClient) -> None:
+    assert client.get("/api/neighborhood").status_code == 400
+    assert client.get("/api/neighborhood", params={"focus_id": ""}).status_code == 400
+    assert client.get("/api/neighborhood", params={"focus_id": "e-plex", "hops": "x"}).status_code == 400
+    assert client.get("/api/neighborhood", params={"focus_id": "e-plex", "max_nodes": "x"}).status_code == 400
+    missing = client.get("/api/neighborhood", params={"focus_id": "nope"})
+    assert missing.status_code == 404
+    assert "error" in missing.json()
+    assert client.post("/api/neighborhood", params={"focus_id": "e-plex"}).status_code == 405

@@ -201,3 +201,123 @@ def get_record(world_path: Path, record_id: str) -> dict:
         if isinstance(record, dict) and record.get("id") == record_id and "kind" in record:
             return record
     raise FileNotFoundError(record_id)
+
+
+MAX_HOPS = 3
+
+
+def _is_edge_allowed(
+    rel: dict[str, Any], *, include_co_occurrence: bool, include_inferred: bool, include_rejected: bool
+) -> bool:
+    basis = rel.get("relationship_basis", "co_occurrence")
+    if basis == "co_occurrence" and not include_co_occurrence:
+        return False
+    if basis == "inferred" and not include_inferred:
+        return False
+    return include_rejected or rel.get("status") != "rejected"
+
+
+def _edge_summary(rel: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": rel["id"],
+        "from_entity_id": rel["from_entity_id"],
+        "to_entity_id": rel["to_entity_id"],
+        "relationship_type": rel.get("relationship_type", ""),
+        "relationship_basis": rel.get("relationship_basis", "co_occurrence"),
+        "status": rel.get("status", "unknown"),
+    }
+
+
+def neighborhood(
+    world_path: Path,
+    focus_id: str,
+    *,
+    hops: int = 1,
+    include_co_occurrence: bool = False,
+    include_inferred: bool = True,
+    include_rejected: bool = False,
+    max_nodes: int = 80,
+    max_edges: int = 160,
+) -> dict:
+    """Bounded breadth-first neighborhood of an Entity (or of a construct proposal's member entities).
+
+    ``hops`` is clamped to 1..3. Co-occurrence edges and rejected records are skipped unless opted in. Nodes are
+    entities only; edges are the filtered relationships whose endpoints are both included. ``truncated`` is True
+    whenever ``max_nodes`` or ``max_edges`` dropped something. Output ordering is deterministic. Raises
+    FileNotFoundError when ``focus_id`` is not an Entity or a proposal with ``body.member_entity_ids``.
+    """
+    hops = max(1, min(MAX_HOPS, int(hops)))
+    max_nodes = max(1, int(max_nodes))
+    max_edges = max(0, int(max_edges))
+    focus = get_record(world_path, focus_id)
+
+    entities: dict[str, dict[str, Any]] = {}
+    relationships: list[dict[str, Any]] = []
+    for _, record in _iter_record_files(world_path):
+        if record["kind"] == "Entity":
+            entities[record["id"]] = record
+        elif (
+            record["kind"] == "Relationship"
+            and isinstance(record.get("from_entity_id"), str)
+            and isinstance(record.get("to_entity_id"), str)
+            and _is_edge_allowed(
+                record,
+                include_co_occurrence=include_co_occurrence,
+                include_inferred=include_inferred,
+                include_rejected=include_rejected,
+            )
+        ):
+            relationships.append(record)
+    relationships.sort(key=lambda r: r["id"])
+
+    if focus["kind"] == "Entity":
+        seeds = [focus["id"]]
+    else:
+        body = focus.get("body") if isinstance(focus.get("body"), dict) else {}
+        members = body.get("member_entity_ids") if focus["kind"] == "Proposal" else None
+        if not isinstance(members, list):
+            raise FileNotFoundError(focus_id)
+        seeds = sorted({m for m in members if isinstance(m, str) and m in entities})
+
+    def _visible(entity_id: str) -> bool:
+        entity = entities.get(entity_id)
+        return entity is not None and (include_rejected or entity.get("status") != "rejected")
+
+    adjacency: dict[str, list[str]] = {}
+    for rel in relationships:
+        a, b = rel["from_entity_id"], rel["to_entity_id"]
+        adjacency.setdefault(a, []).append(b)
+        adjacency.setdefault(b, []).append(a)
+
+    distance: dict[str, int] = {}
+    truncated = False
+    for seed in seeds:
+        if len(distance) >= max_nodes:
+            truncated = True
+            break
+        distance[seed] = 0
+    frontier = list(distance)
+    for depth in range(1, hops + 1):
+        discovered: set[str] = set()
+        for entity_id in frontier:
+            discovered.update(n for n in adjacency.get(entity_id, []) if n not in distance and _visible(n))
+        next_frontier: list[str] = []
+        for entity_id in sorted(discovered):
+            if len(distance) >= max_nodes:
+                truncated = True
+                break
+            distance[entity_id] = depth
+            next_frontier.append(entity_id)
+        frontier = next_frontier
+        if not frontier:
+            break
+
+    edges = [
+        _edge_summary(r) for r in relationships if r["from_entity_id"] in distance and r["to_entity_id"] in distance
+    ]
+    if len(edges) > max_edges:
+        edges = edges[:max_edges]
+        truncated = True
+    nodes = [{**_summary(entities[eid]), "distance": dist} for eid, dist in distance.items()]
+    nodes.sort(key=lambda n: (n["distance"], n["id"]))
+    return {"focus_id": focus_id, "hops": hops, "nodes": nodes, "edges": edges, "truncated": truncated}

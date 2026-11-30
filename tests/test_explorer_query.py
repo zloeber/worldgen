@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from home_infra import build_home_infra_world
-from worldgen.explorer_query import Overview, get_record, overview, search
+from worldgen.explorer_query import Overview, get_record, neighborhood, overview, search
 from worldgen.indexer import rebuild_index
 from worldgen.utils import read_json, write_json
 from worldgen.world import init_world
@@ -157,3 +157,122 @@ def test_queries_do_not_create_index_when_absent(world: Path) -> None:
     overview(world)
     search(world, "a")
     assert not (world / "indexes" / "sqlite" / "world.db").exists()
+
+
+def _write_rel(world: Path, rid: str, a: str, b: str, *, basis: str = "explicit", status: str = "candidate") -> None:
+    write_json(
+        world / "relationships" / f"{rid}.json",
+        {
+            "id": rid,
+            "kind": "Relationship",
+            "status": status,
+            "from_entity_id": a,
+            "to_entity_id": b,
+            "relationship_type": "related_to",
+            "relationship_basis": basis,
+            "evidence_ids": [],
+        },
+    )
+
+
+def _ids(result: dict, key: str) -> set[str]:
+    return {item["id"] for item in result[key]}
+
+
+def test_neighborhood_one_hop_defaults_skip_co_occurrence(world: Path) -> None:
+    result = neighborhood(world, "e-plex")
+    assert result["focus_id"] == "e-plex"
+    assert result["hops"] == 1
+    assert result["truncated"] is False
+    assert _ids(result, "nodes") == {"e-plex", "e-pihole", "e-proxmox", "e-nas", "e-nginx"}
+    assert _ids(result, "edges") == {"r-plex-dns", "r-plex-nas", "r-plex-nginx", "r-plex-proxmox"}
+    edge = next(e for e in result["edges"] if e["id"] == "r-plex-dns")
+    assert {"id", "from_entity_id", "to_entity_id", "relationship_type", "relationship_basis", "status"} <= set(edge)
+    focus = next(n for n in result["nodes"] if n["id"] == "e-plex")
+    assert focus["distance"] == 0
+    assert {"id", "kind", "status", "title"} <= set(focus)
+
+
+def test_neighborhood_hops_are_clamped(world: Path) -> None:
+    assert neighborhood(world, "e-plex", hops=0)["hops"] == 1
+    assert neighborhood(world, "e-plex", hops=-5)["hops"] == 1
+    assert neighborhood(world, "e-plex", hops=99)["hops"] == 3
+    one = _ids(neighborhood(world, "e-plex", hops=1), "nodes")
+    two = _ids(neighborhood(world, "e-plex", hops=2), "nodes")
+    assert one < two
+    assert "e-switch" in two and "e-switch" not in one
+
+
+def test_neighborhood_co_occurrence_opt_in(world: Path) -> None:
+    default = neighborhood(world, "e-backup")
+    assert "r-backup-proxmox-co" not in _ids(default, "edges")
+    opted = neighborhood(world, "e-backup", include_co_occurrence=True)
+    assert "r-backup-proxmox-co" in _ids(opted, "edges")
+    assert "e-proxmox" in _ids(opted, "nodes")
+
+
+def test_neighborhood_inferred_toggle(world: Path) -> None:
+    _write_rel(world, "r-inf", "e-plex", "e-ups", basis="inferred")
+    assert "r-inf" in _ids(neighborhood(world, "e-plex"), "edges")
+    assert "r-inf" not in _ids(neighborhood(world, "e-plex", include_inferred=False), "edges")
+
+
+def test_neighborhood_rejected_skipped_unless_opted_in(world: Path) -> None:
+    _write_rel(world, "r-rej", "e-plex", "e-ups", status="rejected")
+    default = neighborhood(world, "e-plex")
+    assert "r-rej" not in _ids(default, "edges")
+    assert "e-ups" not in _ids(default, "nodes")
+    opted = neighborhood(world, "e-plex", include_rejected=True)
+    assert "r-rej" in _ids(opted, "edges")
+    assert "e-ups" in _ids(opted, "nodes")
+
+
+def test_neighborhood_caps_set_truncated(world: Path) -> None:
+    nodes_capped = neighborhood(world, "e-plex", max_nodes=3)
+    assert len(nodes_capped["nodes"]) == 3
+    assert nodes_capped["truncated"] is True
+    assert "e-plex" in _ids(nodes_capped, "nodes")
+    assert all(
+        e["from_entity_id"] in _ids(nodes_capped, "nodes") and e["to_entity_id"] in _ids(nodes_capped, "nodes")
+        for e in nodes_capped["edges"]
+    )
+    edges_capped = neighborhood(world, "e-plex", max_edges=2)
+    assert len(edges_capped["edges"]) == 2
+    assert edges_capped["truncated"] is True
+
+
+def test_neighborhood_is_deterministic(world: Path) -> None:
+    assert neighborhood(world, "e-plex", hops=3) == neighborhood(world, "e-plex", hops=3)
+
+
+def test_neighborhood_construct_proposal_focus_seeds_members(world: Path) -> None:
+    write_json(
+        world / "proposals" / "construct-media.json",
+        {
+            "id": "construct-media",
+            "kind": "Proposal",
+            "status": "pending",
+            "proposal_type": "semantic_construct",
+            "title": "Media",
+            "body": {"member_entity_ids": ["e-plex", "e-ups", "e-missing"]},
+        },
+    )
+    result = neighborhood(world, "construct-media")
+    assert result["focus_id"] == "construct-media"
+    nodes = _ids(result, "nodes")
+    assert {"e-plex", "e-ups", "e-nas", "e-switch"} <= nodes
+    assert "e-missing" not in nodes
+
+
+def test_neighborhood_unknown_or_unsafe_focus_raises(world: Path) -> None:
+    for bad in ("nope-123", "../world", "", "a/b"):
+        with pytest.raises(FileNotFoundError):
+            neighborhood(world, bad)
+    with pytest.raises(FileNotFoundError):
+        neighborhood(world, "r-plex-dns")  # a relationship is not a valid focus
+
+
+def test_neighborhood_never_mutates_world(world: Path) -> None:
+    before = _snapshot(world)
+    neighborhood(world, "e-plex", hops=3, include_co_occurrence=True)
+    assert _snapshot(world) == before

@@ -6,7 +6,18 @@ from pathlib import Path
 import pytest
 
 from home_infra import build_home_infra_world
-from worldgen.explorer_query import Overview, get_record, neighborhood, overview, search
+from worldgen.explorer_query import (
+    Overview,
+    get_record,
+    list_constructs,
+    list_contexts,
+    list_proposals,
+    list_recipe_executions,
+    list_sources,
+    neighborhood,
+    overview,
+    search,
+)
 from worldgen.indexer import rebuild_index
 from worldgen.utils import read_json, write_json
 from worldgen.world import init_world
@@ -275,4 +286,114 @@ def test_neighborhood_unknown_or_unsafe_focus_raises(world: Path) -> None:
 def test_neighborhood_never_mutates_world(world: Path) -> None:
     before = _snapshot(world)
     neighborhood(world, "e-plex", hops=3, include_co_occurrence=True)
+    assert _snapshot(world) == before
+
+
+def _write_proposal(world: Path, pid: str, status: str, **extra: object) -> None:
+    write_json(
+        world / "proposals" / f"{pid}.json",
+        {
+            "id": pid,
+            "kind": "Proposal",
+            "status": status,
+            "title": f"Title {pid}",
+            "approach": "x",
+            "evidence_ids": [],
+            **extra,
+        },
+    )
+
+
+def _write_construct(world: Path, pid: str, status: str, members: list[str]) -> None:
+    _write_proposal(
+        world,
+        pid,
+        status,
+        proposal_type="semantic_construct",
+        body={"label": pid.upper(), "kind": "service_group", "member_entity_ids": members, "basis": "explicit"},
+    )
+
+
+def test_list_proposals_sorted_with_status_filter(world: Path) -> None:
+    assert list_proposals(world) == []
+    _write_proposal(world, "p-b", "pending", proposal_type="domain")
+    _write_proposal(world, "p-a", "accepted")
+    _write_construct(world, "construct-x", "proposed", ["e-plex"])
+    rows = list_proposals(world)
+    assert [r["id"] for r in rows] == ["construct-x", "p-a", "p-b"]
+    assert {"id", "kind", "status", "title"} <= set(rows[0])
+    assert next(r for r in rows if r["id"] == "p-b")["proposal_type"] == "domain"
+    assert [r["id"] for r in list_proposals(world, status="pending")] == ["p-b"]
+    assert list_proposals(world, status="rejected") == []
+
+
+def test_list_proposals_skips_malformed_files(world: Path) -> None:
+    _write_proposal(world, "p-ok", "pending")
+    (world / "proposals" / "broken.json").write_text("{not json", encoding="utf-8")
+    assert [r["id"] for r in list_proposals(world)] == ["p-ok"]
+
+
+def test_list_constructs_only_semantic_constructs(world: Path) -> None:
+    assert list_constructs(world) == []
+    _write_construct(world, "construct-b", "proposed", ["e-plex", "e-nas"])
+    _write_construct(world, "construct-a", "accepted", ["e-ups"])
+    _write_proposal(world, "p-other", "proposed", proposal_type="domain")
+    rows = list_constructs(world)
+    assert [r["id"] for r in rows] == ["construct-a", "construct-b"]
+    assert rows[1]["member_count"] == 2
+    assert rows[1]["label"] == "CONSTRUCT-B"
+    assert [r["id"] for r in list_constructs(world, status="proposed")] == ["construct-b"]
+
+
+def test_list_sources_returns_manifest_summaries(world: Path) -> None:
+    rows = list_sources(world)
+    assert len(rows) == 2
+    assert [r["id"] for r in rows] == sorted(r["id"] for r in rows)
+    assert {"id", "kind", "status", "title", "source_type", "origin"} <= set(rows[0])
+    assert all(r["kind"] == "Source" for r in rows)
+    empty = init_world(world.parent / "empty", name="Empty", description="x")
+    assert list_sources(empty) == []
+
+
+def test_list_contexts_summaries(world: Path) -> None:
+    assert list_contexts(world) == []
+    for cid in ("ctx-b", "ctx-a"):
+        write_json(
+            world / "contexts" / f"{cid}.json",
+            {
+                "id": cid,
+                "kind": "Context",
+                "status": "active",
+                "title": f"Context {cid}",
+                "purpose": "plan the lab",
+                "created_at": "2026-01-01T00:00:00Z",
+                "markdown_path": f"contexts/{cid}.md",
+                "entities": [{"id": "e-plex"}] * 50,
+            },
+        )
+    rows = list_contexts(world)
+    assert [r["id"] for r in rows] == ["ctx-a", "ctx-b"]
+    assert rows[0]["purpose"] == "plan the lab"
+    assert rows[0]["markdown_path"] == "contexts/ctx-a.md"
+    assert "entities" not in rows[0]
+
+
+def test_list_recipe_executions_wraps_history(world: Path) -> None:
+    assert list_recipe_executions(world) == []
+    write_json(
+        world / "recipes" / "executions" / "exec-1.json",
+        {"execution_id": "exec-1", "recipe_id": "seed-foundation", "status": "completed"},
+    )
+    assert [e["execution_id"] for e in list_recipe_executions(world)] == ["exec-1"]
+
+
+def test_listing_helpers_never_mutate_world(world: Path) -> None:
+    _write_construct(world, "construct-a", "proposed", ["e-plex"])
+    rebuild_index(world)
+    before = _snapshot(world)
+    list_proposals(world)
+    list_constructs(world)
+    list_sources(world)
+    list_contexts(world)
+    list_recipe_executions(world)
     assert _snapshot(world) == before

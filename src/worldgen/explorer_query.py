@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import constructs as _constructs
+from . import recipes as _recipes
 from .utils import read_json
 
 INDEX_RELATIVE = Path("indexes") / "sqlite" / "world.db"
@@ -321,3 +323,68 @@ def neighborhood(
     nodes = [{**_summary(entities[eid]), "distance": dist} for eid, dist in distance.items()]
     nodes.sort(key=lambda n: (n["distance"], n["id"]))
     return {"focus_id": focus_id, "hops": hops, "nodes": nodes, "edges": edges, "truncated": truncated}
+
+
+def _read_dir(directory: Path) -> Iterator[dict[str, Any]]:
+    """Yield dict records from ``directory/*.json`` in sorted filename order, skipping unreadable files."""
+    for file in sorted(directory.glob("*.json")):
+        try:
+            record = read_json(file)
+        except (OSError, ValueError):
+            continue
+        if isinstance(record, dict) and "id" in record:
+            yield record
+
+
+def list_proposals(world_path: Path, *, status: str | None = None) -> list[dict]:
+    """Summaries of every proposal (including construct proposals), sorted by id, optionally status-filtered."""
+    rows = []
+    for record in _read_dir(world_path / "proposals"):
+        summary = {
+            "id": record["id"],
+            "kind": record.get("kind", "Proposal"),
+            "status": record.get("status", "unknown"),
+            "title": _title(record),
+        }
+        if isinstance(record.get("proposal_type"), str):
+            summary["proposal_type"] = record["proposal_type"]
+        if status is None or summary["status"] == status:
+            rows.append(summary)
+    rows.sort(key=lambda r: r["id"])
+    return rows
+
+
+def list_constructs(world_path: Path, *, status: str | None = None) -> list[dict]:
+    """Semantic-construct summaries (delegates to ``constructs.list_constructs``; read-only)."""
+    return _constructs.list_constructs(world_path, status)
+
+
+def list_sources(world_path: Path) -> list[dict]:
+    """Source manifest summaries from ``sources/manifests``, sorted by id."""
+    rows = []
+    for record in _read_dir(world_path / "sources" / "manifests"):
+        summary = _summary({**record, "kind": record.get("kind", "Source")})
+        for field in ("source_type", "origin", "content_hash", "created_at"):
+            if field in record:
+                summary[field] = record[field]
+        rows.append(summary)
+    rows.sort(key=lambda r: r["id"])
+    return rows
+
+
+def list_contexts(world_path: Path) -> list[dict]:
+    """Compiled Context summaries from ``contexts/*.json`` (no expanded bodies), sorted by id."""
+    rows = []
+    for record in _read_dir(world_path / "contexts"):
+        summary = _summary({**record, "kind": record.get("kind", "Context")})
+        for field in ("purpose", "created_at", "markdown_path"):
+            if field in record:
+                summary[field] = record[field]
+        rows.append(summary)
+    rows.sort(key=lambda r: r["id"])
+    return rows
+
+
+def list_recipe_executions(world_path: Path) -> list[dict]:
+    """Recipe execution history records (thin wrap of ``recipes.list_execution_history``; read-only)."""
+    return _recipes.list_execution_history(world_path)

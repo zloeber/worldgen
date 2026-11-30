@@ -18,9 +18,14 @@ Worldgen is a local-first runtime for building and maintaining a portable World 
 - **Evidence-backed development patterns:** `.pattern/patterns/INDEX.md`
 - **Current state and historical continuity:** `.pattern/continuity/CURRENT.md`, `.pattern/continuity/DEVELOPMENT.md`
 
+## Delivery
+
+Substantive changes ship as a **feature branch + pull request to `main`** (see `AGENTS.md` and `.pattern/context/conventions.md`). Do not commit implementation work directly on `main`.
+
 ## End-of-session maintenance
 
 After substantial work:
 - Update `.pattern/continuity/CURRENT.md` with current milestone state, open questions, and next steps.
 - Append a concise entry to `.pattern/continuity/DEVELOPMENT.md` for durable milestones/decisions.
 - Update affected context/pattern files only when repository evidence changed.
+- Open or update the PR to `main` rather than merging locally unless the human asks otherwise.

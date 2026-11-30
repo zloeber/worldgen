@@ -48,10 +48,12 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 
 ## Immediate next steps
 
-1. Final branch review and merge of `feat/world-explorer-ui`; then consider Explorer follow-ups (saved graph views, pagination) only if needed.
+1. Merge World Explorer PR (`feat/world-explorer-ui`); consider Explorer follow-ups only if needed.
 2. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
 3. Add staged-write strategy for recipe mutation safety.
 4. Expand decision/pattern coverage only as new implementation evidence appears.
+
+Development delivery convention: substantive work always goes through a feature branch + PR to `main` (`AGENTS.md`, `.pattern/context/conventions.md`).
 
 ## Reference links
 

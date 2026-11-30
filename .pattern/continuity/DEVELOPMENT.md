@@ -98,6 +98,11 @@ Primary references:
 - `docs/characterization-and-context.md`
 - `docs/development/adr-0005-characterization-constructs-and-context-contracts.md`
 
+## 2026-11-30 — Branch + PR delivery convention
+
+- Documented that substantive Worldgen development always uses a feature branch and a pull request targeting `main` (not direct commits on `main`).
+- Updated `AGENTS.md`, `.pattern/ROUTER.md`, `.pattern/context/conventions.md`, and `worldgen-development` skill.
+
 ## 2026-11-29 — Explorer design + operate skill + agent prompt examples
 
 - Accepted World Explorer UI design/plan under `docs/superpowers/`; started `explorer_query` facade and `worldgen[explorer]` optional deps on `feat/world-explorer-ui`.

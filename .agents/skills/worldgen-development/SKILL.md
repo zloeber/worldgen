@@ -31,9 +31,9 @@ Treat `src/worldgen/` + `tests/` as authoritative. Currently implemented:
 | Typed review | `review.py`, `worldgen review accept\|reject` |
 | Recipes | `recipes.py`, `worldgen recipe …` |
 | Optional models | `models.py` (LiteLLM / Ollama); off unless configured |
-| Explorer (in progress) | Spec/plan under `docs/superpowers/`; `explorer_query.py` started on feature branches |
+| Explorer UI | `explorer_query.py`, `explorer_app.py`, templates/static, `worldgen explore-ui` (`worldgen[explorer]` extra) |
 
-**Deferred / planned:** World Explorer UI completion, `reconcile-claims`, transactional multi-file recipe writes, model-assisted context refinement.
+**Deferred / planned:** `reconcile-claims`, transactional multi-file recipe writes, model-assisted context refinement, recipe execution from Explorer.
 
 Key docs: `docs/characterization-and-context.md`, `docs/world-development-recipes.md`, `docs/examples/agent-prompts.md`, ADRs in `docs/development/`, specs/plans in `docs/superpowers/`.
 
@@ -44,27 +44,33 @@ Key docs: `docs/characterization-and-context.md`, `docs/world-development-recipe
    - Read `.pattern/continuity/CURRENT.md`.
    - Load only relevant files from `.pattern/context/`, `.pattern/patterns/`, `src/worldgen/`, `tests/`, and ADRs.
 
-2. **Ground in implementation**
+2. **Branch for delivery (required)**
+   - Sync `main`, then create a focused feature branch before substantive edits.
+   - Do **not** commit implementation work directly on `main`.
+   - End state for a completed slice: **push branch + open PR targeting `main`** (unless the human explicitly asks otherwise).
+
+3. **Ground in implementation**
    - Inspect actual source and tests before editing.
    - Treat implemented behavior and tests as authoritative over proposals and older docs.
 
-3. **Check decisions and conventions**
+4. **Check decisions and conventions**
    - Confirm alignment with `.pattern/context/conventions.md` and `.pattern/context/decisions.md`.
    - If the change conflicts with an accepted ADR, explicitly surface and document the conflict.
 
-4. **Apply and verify**
+5. **Apply and verify**
    - Implement focused changes.
    - Run full test suite (`uv run pytest` or `.venv/bin/python -m pytest`) unless the work is docs-only.
    - Avoid silent behavior shifts; update tests when behavior intentionally changes.
    - Preserve: local-first filesystem truth, proposal-before-accept, no silent promotion of inference, additive contracts where possible.
 
-5. **Maintain development knowledge**
+6. **Maintain development knowledge**
    - Update `.pattern/continuity/CURRENT.md` after substantial work.
    - Append durable milestones/decisions to `.pattern/continuity/DEVELOPMENT.md`.
    - Update context/pattern files only when supported by current repository evidence.
 
-6. **Report outcome**
-   - Summarize implemented changes, decisions made, unresolved questions, and follow-up work.
+7. **Ship via PR**
+   - Push the branch and create a pull request to `main`.
+   - Summarize implemented changes, decisions made, unresolved questions, and follow-up work in the PR body / session report.
 
 ## Guardrails
 

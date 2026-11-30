@@ -97,3 +97,16 @@ Primary references:
 - `tests/test_home_infra_e2e.py`, `tests/home_infra.py`
 - `docs/characterization-and-context.md`
 - `docs/development/adr-0005-characterization-constructs-and-context-contracts.md`
+
+## 2026-11-29 — Explorer design + operate skill + agent prompt examples
+
+- Accepted World Explorer UI design/plan under `docs/superpowers/`; started `explorer_query` facade and `worldgen[explorer]` optional deps on `feat/world-explorer-ui`.
+- Split agent skills: `worldgen-development` (repo) vs `worldgen-operate` (World Package / Context handoff).
+- Added `docs/examples/agent-prompts.md` with copy-paste prompts for bootstrap, ingest, constructs, Context compile, and Context consumption without a Worldgen runtime.
+- Updated `AGENTS.md`, README, characterization guide, and `.pattern` router/continuity pointers.
+
+Primary references:
+- `docs/superpowers/specs/2026-11-29-world-explorer-design.md`
+- `docs/examples/agent-prompts.md`
+- `.agents/skills/worldgen-operate/SKILL.md`
+- `.agents/skills/worldgen-development/SKILL.md`

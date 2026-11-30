@@ -135,10 +135,14 @@ Compilation keeps `status`, `interpretation_level`, `confidence`, `source_id`, `
 - Model-assisted steps (characterization wording, construct discovery) depend on the model's quality, are validated, and stay proposals. There is no model-assisted context refinement.
 - A compiled Context is a snapshot. Changing the World produces a new id, and old Contexts are not deleted.
 
-## 8. World Explorer (deferred)
+## 8. World Explorer
 
-A web UI for browsing Worlds, constructs, and Contexts is not part of this delivery. When built, it should consume the same services and files described here and not add a second persistence layer.
+Design and plan: `docs/superpowers/specs/2026-11-29-world-explorer-design.md`, `docs/superpowers/plans/2026-11-29-world-explorer.md`. Implementation is in progress on a feature branch (`explorer_query` and optional `worldgen[explorer]` extra). Until `worldgen explore-ui` ships, use the CLI workflows above. The Explorer must consume the same services and files—no second persistence layer.
 
-## 9. Worked example (no network)
+## 9. Agent prompts
+
+Copy-paste prompts for characterizing Worlds, compiling Contexts, and handing Context Markdown to another agent: **`docs/examples/agent-prompts.md`**. Operating skill: `.agents/skills/worldgen-operate/SKILL.md`.
+
+## 10. Worked example (no network)
 
 The test fixture `tests/home_infra.py` (data in `tests/fixtures/home_infra_world/seed.json` and `answers.json`) builds a synthetic home lab with Proxmox, Plex, a NAS, a backup job, DNS, a proxy, and a UPS, including explicit and co-occurrence relationships and conflicting backup-schedule claims. `tests/test_home_infra_e2e.py` runs the full flow above through the CLI with model calls disabled. For the task "Plex is down: restore the media library from the NAS backup", the compiled Context includes Plex, the NAS, Proxmox, the backup job, and the accepted "Plex group" construct. It excludes the router, shows both conflicting backup schedules, and carries the "never reboot the NAS" constraint.

@@ -16,6 +16,7 @@
 - `src/worldgen/context.py`: deterministic `Context` compilation to `contexts/<id>.json` and `.md` from filesystem records.
 - `src/worldgen/review.py`: typed accept/reject; per-proposal-type acceptance handlers registered by the services above.
 - `src/worldgen/cli.py`: Click CLI for init/ingest/validate/index/propose/explore, review show/accept/reject, characterize/definition, template, constructs, context, and recipe commands. Ingest, characterize, and constructs accept an optional LiteLLM model and API base.
+- `src/worldgen/explorer_query.py`: read-only Explorer query facade (overview/search/get_record; neighborhood and HTTP UI follow the Explorer plan). Optional deps via `worldgen[explorer]`.
 
 ## Boundary notes
 

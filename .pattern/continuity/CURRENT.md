@@ -37,7 +37,7 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 - Planned model-assisted recipes other than optional ingest interpretation, characterization wording, and construct discovery are not implemented. Context compilation is deterministic only.
 - Conflicting assertions are surfaced in Contexts but not resolved (`reconcile-claims` is planned).
 - Task matching is lexical plus graph proximity; there is no semantic search.
-- The World Explorer web UI is deferred. It should consume the existing services and files.
+- World Explorer UI is designed/planned; query facade started on `feat/world-explorer-ui`. Full `explore-ui` not shipped yet.
 
 ## Open questions
 
@@ -46,9 +46,9 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 
 ## Immediate next steps
 
-1. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
-2. Add staged-write strategy for recipe mutation safety.
-3. Design the World Explorer on top of the existing services (deferred).
+1. Finish World Explorer MVP per `docs/superpowers/plans/2026-11-29-world-explorer.md` (`explore-ui`, HTMX UI, bounded graph).
+2. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
+3. Add staged-write strategy for recipe mutation safety.
 4. Expand decision/pattern coverage only as new implementation evidence appears.
 
 ## Reference links

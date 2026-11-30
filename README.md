@@ -13,6 +13,8 @@ Milestone 1 now includes a functioning local-first prototype that can initialize
 - `docs/data-contract-v1.md`
 - `docs/world-development-recipes.md`
 - `docs/characterization-and-context.md` (characterize, templates, constructs, context compilation)
+- `docs/examples/agent-prompts.md` (copy-paste prompts for agents operating Worlds / consuming Contexts)
+- `docs/superpowers/specs/2026-11-29-world-explorer-design.md` (World Explorer UI design; implementation in progress)
 
 ## Development orientation
 
@@ -23,7 +25,7 @@ Worldgen now includes a lightweight repository-native development scaffold:
 - Focused context and decision index: `.pattern/context/`
 - Evidence-backed patterns: `.pattern/patterns/`
 - Development continuity: `.pattern/continuity/`
-- Reusable workflow skill: `.agents/skills/worldgen-development/SKILL.md`
+- Skills: `.agents/skills/worldgen-development/SKILL.md` (repo development), `.agents/skills/worldgen-operate/SKILL.md` (operate a World / agent Contexts)
 
 This scaffold is inspired by Patternmaker concepts and adapted for Worldgen's existing architecture without introducing external runtime dependencies.
 
@@ -44,7 +46,8 @@ This scaffold is inspired by Patternmaker concepts and adapted for Worldgen's ex
 - Optional LiteLLM interpretation during ingest, including an Ollama server on the network. Ingestion stays deterministic when no model is configured.
 - First-class filesystem-native recipe definitions and execution history (`recipes/definitions`, `recipes/executions`).
 - Recipe CLI for discovery, composition, execution, and history inspection.
-- World characterization (`world.json` `definition`), optional templates, semantic construct discovery, typed proposal accept/reject, and deterministic purpose-driven Context compilation for agents. See `docs/characterization-and-context.md`. The World Explorer UI is deferred.
+- World characterization (`world.json` `definition`), optional templates, semantic construct discovery, typed proposal accept/reject, and deterministic purpose-driven Context compilation for agents. See `docs/characterization-and-context.md` and `docs/examples/agent-prompts.md`.
+- World Explorer local UI: designed and planned (`docs/superpowers/…`); query facade started. Full UI not shipped yet.
 
 ## Quickstart
 

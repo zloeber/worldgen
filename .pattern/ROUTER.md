@@ -4,10 +4,11 @@ Worldgen is a local-first runtime for building and maintaining a portable World 
 
 ## Start here
 
-1. `AGENTS.md`
+1. `AGENTS.md` (pick `worldgen-development` vs `worldgen-operate`)
 2. `.pattern/continuity/CURRENT.md`
 3. Relevant context files in `.pattern/context/`
 4. Relevant implementation and tests in `src/worldgen/` and `tests/`
+5. For agent handoffs / Context usage: `docs/examples/agent-prompts.md`
 
 ## Where things live
 

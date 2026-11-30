@@ -35,16 +35,26 @@ STATUS_CHOICES = ("accepted", "candidate", "conflicting", "observed", "recorded"
 
 # Sections whose real views arrive in later slices; they render a stub so navigation never dead-ends.
 PLACEHOLDER_SECTIONS = {
-    "constructs": "Constructs",
-    "sources": "Sources",
     "proposals": "Proposals",
     "context": "Context",
     "recipes": "Recipes",
 }
-NAV_ITEMS = [("overview", "Overview", "/"), ("knowledge", "Knowledge", "/knowledge"), ("graph", "Graph", "/graph")] + [
-    (key, label, f"/{key}") for key, label in PLACEHOLDER_SECTIONS.items()
-]
+NAV_ITEMS = [
+    ("overview", "Overview", "/"),
+    ("knowledge", "Knowledge", "/knowledge"),
+    ("graph", "Graph", "/graph"),
+    ("constructs", "Constructs", "/constructs"),
+    ("sources", "Sources", "/sources"),
+] + [(key, label, f"/{key}") for key, label in PLACEHOLDER_SECTIONS.items()]
 
+
+SOURCE_FIELDS = [
+    ("source_type", "Type"),
+    ("origin", "Origin"),
+    ("content_hash", "Content hash"),
+    ("created_at", "Ingested at"),
+    ("contract_version", "Contract version"),
+]
 
 GRAPH_MAX_HOPS = 3
 GRAPH_DEFAULT_NODES, GRAPH_DEFAULT_EDGES = 80, 160
@@ -97,6 +107,50 @@ def _parse_kinds(values: list[str]) -> list[str]:
     return kinds
 
 
+def _str_list(value: object) -> list[str]:
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def _construct_view(record: dict) -> dict:
+    """Shape a ``semantic_construct`` proposal for its template, tolerating missing or malformed optional fields."""
+    body = record["body"]
+    members = []
+    for m in body.get("members") if isinstance(body.get("members"), list) else []:
+        if isinstance(m, dict) and isinstance(m.get("entity_id"), str):
+            members.append(
+                {
+                    "entity_id": m["entity_id"],
+                    "label": m.get("label") if isinstance(m.get("label"), str) else "",
+                    "relationship_ids": _str_list(m.get("supporting_relationship_ids")),
+                    "assertion_ids": _str_list(m.get("supporting_assertion_ids")),
+                    "evidence_ids": _str_list(m.get("supporting_evidence_ids")),
+                }
+            )
+    if not members:  # fall back to the bare member list
+        members = [
+            {"entity_id": i, "label": "", "relationship_ids": [], "assertion_ids": [], "evidence_ids": []}
+            for i in _str_list(body.get("member_entity_ids"))
+        ]
+    overlaps = [
+        {
+            "construct_id": o["construct_id"],
+            "label": o.get("label") if isinstance(o.get("label"), str) else "",
+            "shared_entity_ids": _str_list(o.get("shared_entity_ids")),
+        }
+        for o in (body.get("overlaps") if isinstance(body.get("overlaps"), list) else [])
+        if isinstance(o, dict) and isinstance(o.get("construct_id"), str)
+    ]
+    distribution = body.get("source_distribution")
+    by_source = distribution.get("by_source") if isinstance(distribution, dict) else None
+    sources = [{"id": k, "count": v} for k, v in sorted(by_source.items())] if isinstance(by_source, dict) else []
+    return {
+        "members": members,
+        "overlaps": overlaps,
+        "evidence_ids": _str_list(body.get("supporting_evidence_ids")) or _str_list(record.get("evidence_ids")),
+        "sources": sources,
+    }
+
+
 def create_app(world_path: Path) -> Starlette:
     world_path = Path(world_path)
     if not (world_path / "world.json").is_file():
@@ -145,6 +199,69 @@ def create_app(world_path: Path) -> Starlette:
             "record_detail.html",
             "knowledge",
             record=record,
+            record_json=json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False),
+        )
+
+    async def constructs_page(request: Request) -> Response:
+        status = request.query_params.get("status", "").strip() or None
+        world = request.app.state.world_path
+        every = explorer_query.list_constructs(world)
+        statuses = {c["status"] for c in every if c.get("status")} | ({status} if status else set())
+        constructs = [c for c in every if status is None or c.get("status") == status]
+        return render(
+            request,
+            "constructs.html",
+            "constructs",
+            constructs=constructs,
+            selected_status=status or "",
+            status_choices=sorted(statuses),
+        )
+
+    async def construct_page(request: Request) -> Response:
+        construct_id = request.path_params["construct_id"]
+        try:
+            record = explorer_query.get_record(request.app.state.world_path, construct_id)
+        except FileNotFoundError:
+            record = None
+        if (
+            record is None
+            or record.get("kind") != "Proposal"
+            or record.get("proposal_type") != "semantic_construct"
+            or not isinstance(record.get("body"), dict)
+        ):
+            raise HTTPException(status_code=404, detail=f"No construct with id {construct_id!r}")
+        view = _construct_view(record)
+        alternatives = record["body"].get("alternatives")
+        return render(
+            request,
+            "construct_detail.html",
+            "constructs",
+            record=record,
+            body=record["body"],
+            alternatives_json=json.dumps(alternatives, indent=2, sort_keys=True, ensure_ascii=False),
+            record_json=json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False),
+            **view,
+        )
+
+    async def sources_page(request: Request) -> Response:
+        return render(
+            request, "sources.html", "sources", sources=explorer_query.list_sources(request.app.state.world_path)
+        )
+
+    async def source_page(request: Request) -> Response:
+        source_id = request.path_params["source_id"]
+        try:
+            record = explorer_query.get_record(request.app.state.world_path, source_id)
+        except FileNotFoundError:
+            record = None
+        if record is None or record.get("kind") != "Source":
+            raise HTTPException(status_code=404, detail=f"No source with id {source_id!r}")
+        return render(
+            request,
+            "source_detail.html",
+            "sources",
+            record=record,
+            fields=SOURCE_FIELDS,
             record_json=json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False),
         )
 
@@ -204,6 +321,10 @@ def create_app(world_path: Path) -> Starlette:
         Route("/", overview_page, methods=["GET"]),
         Route("/knowledge", knowledge_page, methods=["GET"]),
         Route("/records/{record_id}", record_page, methods=["GET"]),
+        Route("/constructs", constructs_page, methods=["GET"]),
+        Route("/constructs/{construct_id}", construct_page, methods=["GET"]),
+        Route("/sources", sources_page, methods=["GET"]),
+        Route("/sources/{source_id}", source_page, methods=["GET"]),
         Route("/graph", graph_page, methods=["GET"], name="graph"),
         Route("/api/neighborhood", neighborhood_api, methods=["GET"]),
         *(

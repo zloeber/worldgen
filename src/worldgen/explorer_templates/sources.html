@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Sources · Worldgen Explorer{% endblock %}
+{% block content %}
+<h1>Sources</h1>
+{% if sources %}
+<p class="muted">{{ sources | length }} source{{ "" if sources | length == 1 else "s" }}</p>
+<table>
+  <thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Origin</th><th>Id</th></tr></thead>
+  <tbody>
+  {% for s in sources %}
+    <tr>
+      <td><a href="/sources/{{ s.id | urlencode }}">{{ s.title }}</a></td>
+      <td>{{ s.source_type or "" }}</td>
+      <td><span class="status status-{{ s.status }}">{{ s.status }}</span></td>
+      <td>{{ s.origin or "" }}</td>
+      <td><code>{{ s.id }}</code></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No sources ingested yet.</p>
+{% endif %}
+{% endblock %}

@@ -99,7 +99,7 @@ def test_record_detail_unknown_is_404(client: TestClient) -> None:
     assert client.get("/records/..%2Fworld.json").status_code == 404
 
 
-@pytest.mark.parametrize("path", ["/constructs", "/sources", "/proposals", "/context", "/recipes"])
+@pytest.mark.parametrize("path", ["/proposals", "/context", "/recipes"])
 def test_placeholder_sections_return_200(client: TestClient, path: str) -> None:
     response = client.get(path)
     assert response.status_code == 200
@@ -118,7 +118,9 @@ def test_get_routes_do_not_mutate_world(client: TestClient, world: Path) -> None
         "/graph?focus_id=e-plex&hops=2",
         "/api/neighborhood?focus_id=e-plex&include_co_occurrence=true",
         "/constructs",
+        "/constructs?status=proposed",
         "/sources",
+        "/sources/src-runbook",
         "/proposals",
         "/context",
         "/recipes",
@@ -212,3 +214,138 @@ def test_neighborhood_api_bad_requests(client: TestClient) -> None:
     assert missing.status_code == 404
     assert "error" in missing.json()
     assert client.post("/api/neighborhood", params={"focus_id": "e-plex"}).status_code == 405
+
+
+@pytest.fixture
+def construct_world(world: Path) -> Path:
+    from worldgen.constructs import propose_constructs, register_construct_handler
+
+    register_construct_handler()
+    assert propose_constructs(world)
+    return world
+
+
+@pytest.fixture
+def construct_client(construct_world: Path) -> TestClient:
+    return TestClient(create_app(construct_world))
+
+
+def test_constructs_list_links_to_detail(construct_client: TestClient, construct_world: Path) -> None:
+    from worldgen.explorer_query import list_constructs
+
+    rows = list_constructs(construct_world)
+    assert rows
+    response = construct_client.get("/constructs")
+    assert response.status_code == 200
+    for row in rows:
+        assert f"/constructs/{row['id']}" in response.text
+        assert row["label"] in response.text
+    assert "deterministic" in response.text
+
+
+def test_constructs_list_filters_by_status(construct_client: TestClient, construct_world: Path) -> None:
+    from worldgen.explorer_query import list_constructs
+
+    rows = list_constructs(construct_world)
+    assert all(r["status"] == "proposed" for r in rows)
+    proposed = construct_client.get("/constructs", params={"status": "proposed"})
+    assert f"/constructs/{rows[0]['id']}" in proposed.text
+    accepted = construct_client.get("/constructs", params={"status": "accepted"})
+    assert accepted.status_code == 200
+    assert f"/constructs/{rows[0]['id']}" not in accepted.text
+    assert "No constructs" in accepted.text
+
+
+def test_constructs_list_empty_world(client: TestClient) -> None:
+    response = client.get("/constructs")
+    assert response.status_code == 200
+    assert "No constructs" in response.text
+
+
+def test_construct_detail_shows_members_evidence_overlaps_method(
+    construct_client: TestClient, construct_world: Path
+) -> None:
+    from worldgen.explorer_query import get_record, list_constructs
+
+    rows = list_constructs(construct_world)
+    row = next(r for r in rows if get_record(construct_world, r["id"])["body"]["overlaps"])
+    body = get_record(construct_world, row["id"])["body"]
+    response = construct_client.get(f"/constructs/{row['id']}")
+    assert response.status_code == 200
+    text = response.text
+    assert body["label"] in text
+    assert body["discovery_method"] in text
+    assert body["basis"] in text
+    for entity_id in body["member_entity_ids"]:
+        assert f'href="/records/{entity_id}"' in text
+    for evidence_id in body["supporting_evidence_ids"]:
+        assert f'href="/records/{evidence_id}"' in text
+    for overlap in body["overlaps"]:
+        assert f'href="/constructs/{overlap["construct_id"]}"' in text
+        for entity_id in overlap["shared_entity_ids"]:
+            assert f'href="/records/{entity_id}"' in text
+    assert "Canonical record" in text
+
+
+def test_construct_detail_unknown_or_not_a_construct_is_404(construct_client: TestClient) -> None:
+    assert construct_client.get("/constructs/does-not-exist").status_code == 404
+    assert construct_client.get("/constructs/e-plex").status_code == 404  # an entity, not a construct
+    assert construct_client.get("/constructs/..%2Fworld.json").status_code == 404
+
+
+def test_sources_list_and_detail(client: TestClient, world: Path) -> None:
+    from worldgen.explorer_query import list_sources
+
+    rows = list_sources(world)
+    assert len(rows) == 2
+    response = client.get("/sources")
+    assert response.status_code == 200
+    for row in rows:
+        assert f'href="/sources/{row["id"]}"' in response.text
+        assert row["title"] in response.text
+    detail = client.get("/sources/src-runbook")
+    assert detail.status_code == 200
+    assert "Sysadmin runbook" in detail.text
+    assert "fixture://home-infra/runbook" in detail.text
+    assert "notes" in detail.text
+    assert "Canonical record" in detail.text
+
+
+def test_source_detail_unknown_or_not_a_source_is_404(client: TestClient) -> None:
+    assert client.get("/sources/does-not-exist").status_code == 404
+    assert client.get("/sources/e-plex").status_code == 404  # an entity, not a source
+    assert client.get("/sources/..%2Fworld.json").status_code == 404
+
+
+def test_construct_and_source_views_escape_html(construct_world: Path) -> None:
+    from worldgen.explorer_query import list_constructs
+    from worldgen.utils import read_json, write_json
+
+    manifest = construct_world / "sources" / "manifests" / "src-runbook.json"
+    data = read_json(manifest)
+    data["display_name"] = "<script>alert(1)</script>"
+    write_json(manifest, data)
+    row = list_constructs(construct_world)[0]
+    path = construct_world / "proposals" / f"{row['id']}.json"
+    proposal = read_json(path)
+    proposal["body"]["label"] = "<img src=x onerror=alert(1)>"
+    write_json(path, proposal)
+    c = TestClient(create_app(construct_world))
+    for url in ("/sources", "/sources/src-runbook", "/constructs", f"/constructs/{row['id']}"):
+        text = c.get(url).text
+        assert "<script>alert(1)</script>" not in text
+        assert "<img src=x" not in text
+
+
+def test_construct_and_source_gets_do_not_mutate_world(construct_client: TestClient, construct_world: Path) -> None:
+    from worldgen.explorer_query import list_constructs
+
+    ids = [r["id"] for r in list_constructs(construct_world)]
+    before = _snapshot(construct_world)
+    for path in ["/constructs", "/constructs?status=proposed", "/sources", "/sources/src-inventory"] + [
+        f"/constructs/{i}" for i in ids
+    ]:
+        assert construct_client.get(path).status_code == 200
+    assert _snapshot(construct_world) == before
+    assert construct_client.post("/constructs").status_code == 405
+    assert construct_client.post("/sources").status_code == 405

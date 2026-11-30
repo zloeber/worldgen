@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Constructs · Worldgen Explorer{% endblock %}
+{% block content %}
+<h1>Constructs</h1>
+<p class="muted">Semantic constructs are proposed groupings of Entities. They are hypotheses until a human accepts them.</p>
+<form method="get" action="/constructs" class="filters">
+  <label>Status
+    <select name="status">
+      <option value="">Any</option>
+      {% for status in status_choices %}
+      <option value="{{ status }}"{% if status == selected_status %} selected{% endif %}>{{ status }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Filter</button>
+  <a href="/constructs">Reset</a>
+</form>
+
+{% if constructs %}
+<p class="muted">{{ constructs | length }} construct{{ "" if constructs | length == 1 else "s" }}</p>
+<table>
+  <thead><tr><th>Label</th><th>Kind</th><th>Status</th><th>Basis</th><th>Discovery</th><th class="num">Members</th><th class="num">Support</th></tr></thead>
+  <tbody>
+  {% for c in constructs %}
+    <tr>
+      <td><a href="/constructs/{{ c.id | urlencode }}">{{ c.label or c.id }}</a></td>
+      <td>{{ c.kind or "" }}</td>
+      <td><span class="status status-{{ c.status }}">{{ c.status }}</span></td>
+      <td>{{ c.basis or "" }}</td>
+      <td>{{ c.discovery_method or "" }}</td>
+      <td class="num">{{ c.member_count }}</td>
+      <td class="num">{{ c.support_score if c.support_score is not none else "" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No constructs{% if selected_status %} with status {{ selected_status }}{% endif %}. Run <code>worldgen discover-constructs</code> to propose some.</p>
+{% endif %}
+{% endblock %}

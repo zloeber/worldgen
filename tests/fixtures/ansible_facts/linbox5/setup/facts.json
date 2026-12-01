@@ -1,0 +1,9 @@
+{
+  "ansible_facts": {
+    "ansible_hostname": "linbox5",
+    "ansible_distribution": "Ubuntu",
+    "ansible_kernel": "6.8.0",
+    "ansible_processor_vcpus": 16
+  },
+  "changed": false
+}

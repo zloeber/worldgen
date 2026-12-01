@@ -6,9 +6,12 @@ from pathlib import Path
 
 from .adapters import (
     extract_alias_pairs,
+    extract_ansible_facts_observations,
+    extract_argocd_observations,
     extract_chatgpt_observations,
     extract_entity_candidates,
     extract_is_assertions,
+    extract_kubernetes_observations,
     extract_markdown_repo_observations,
 )
 from .contracts import CONTRACT_VERSION
@@ -404,6 +407,9 @@ def ingest_source(
     extractors: dict[str, Callable[[Path], list]] = {
         "chatgpt_export": extract_chatgpt_observations,
         "markdown_repo": extract_markdown_repo_observations,
+        "kubernetes_cluster": extract_kubernetes_observations,
+        "ansible_facts": extract_ansible_facts_observations,
+        "argocd_applications": extract_argocd_observations,
     }
     if source_type not in extractors:
         raise ValueError(f"unsupported source_type: {source_type}")

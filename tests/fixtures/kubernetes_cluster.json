@@ -1,0 +1,37 @@
+{
+  "kind": "List",
+  "items": [
+    {
+      "kind": "Node",
+      "metadata": {"name": "linbox5"},
+      "status": {"conditions": [{"type": "Ready", "status": "True"}]}
+    },
+    {
+      "kind": "PersistentVolumeClaim",
+      "metadata": {"name": "data-pvc", "namespace": "default"},
+      "status": {"phase": "Bound"}
+    },
+    {
+      "kind": "Pod",
+      "metadata": {"name": "web-0", "namespace": "default"},
+      "status": {"phase": "Running"}
+    },
+    {
+      "kind": "Service",
+      "metadata": {"name": "web", "namespace": "default"},
+      "spec": {"clusterIP": "10.43.0.10"}
+    },
+    {
+      "kind": "Ingress",
+      "metadata": {"name": "web-ing", "namespace": "default"},
+      "spec": {
+        "rules": [
+          {
+            "host": "example.local",
+            "http": {"paths": [{"path": "/"}]}
+          }
+        ]
+      }
+    }
+  ]
+}

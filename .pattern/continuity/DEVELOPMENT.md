@@ -127,3 +127,17 @@ Primary references:
 - `src/worldgen/explorer_app.py`, `explorer_query.py`, `cli.py`
 - `tests/test_explore_ui_cli.py`, `tests/test_explorer_app.py`, `tests/test_explorer_query.py`
 - `docs/world-explorer.md`
+
+## 2026-12-01 — Infrastructure ingestion adapters (Kubernetes, Ansible, ArgoCD)
+
+- Added new source adapters for `kubernetes_cluster`, `ansible_facts`, and `argocd_applications`.
+- Added layered Ansible fact-tree parsing for setup baseline and optional `k8s`, `nfs`, and `argocd` enrichment directories.
+- Registered the new source types in ingestion and CLI source type choices.
+- Added fixtures and focused tests validating extraction, assertions/source references, and idempotent re-ingest behavior.
+
+Primary references:
+- `src/worldgen/adapters.py`
+- `src/worldgen/ingest.py`
+- `src/worldgen/cli.py`
+- `tests/test_infra_adapters.py`
+- `tests/fixtures/ansible_facts/`

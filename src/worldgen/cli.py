@@ -37,7 +37,12 @@ def init_cmd(path: str, name: str, description: str) -> None:
 
 @main.command("ingest")
 @click.argument("path")
-@click.argument("source_type", type=click.Choice(["chatgpt_export", "markdown_repo"]))
+@click.argument(
+    "source_type",
+    type=click.Choice(
+        ["chatgpt_export", "markdown_repo", "kubernetes_cluster", "ansible_facts", "argocd_applications"]
+    ),
+)
 @click.argument("source_path")
 @click.option("--source-name", required=True)
 @click.option("--origin", required=True)
@@ -62,7 +67,7 @@ def ingest_cmd(
     model: str | None,
     model_api_base: str | None,
 ) -> None:
-    """Ingest a ChatGPT export or markdown repository."""
+    """Ingest a supported source into the World."""
     try:
         result = ingest_source(
             world_path=Path(path),

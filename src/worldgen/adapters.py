@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from .utils import normalize_text
 
@@ -187,9 +188,281 @@ def extract_markdown_repo_observations(repo_path: Path) -> list[ExtractedObserva
     return observations
 
 
+def _extract_kubernetes_items(payload: object) -> list[dict[str, Any]]:
+    if isinstance(payload, dict):
+        items = payload.get("items")
+        if isinstance(items, list):
+            return [item for item in items if isinstance(item, dict)]
+        if "kind" in payload:
+            return [payload]
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    return []
+
+
+def _kubernetes_observations(items: list[dict[str, Any]], *, prefix: str = "") -> list[ExtractedObservation]:
+    observations: list[ExtractedObservation] = []
+    ref_prefix = f"{prefix.strip('/')}/" if prefix else ""
+    for item in items:
+        kind = str(item.get("kind") or "").lower()
+        metadata = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
+        status = item.get("status") if isinstance(item.get("status"), dict) else {}
+        spec = item.get("spec") if isinstance(item.get("spec"), dict) else {}
+        name = str(metadata.get("name") or "").strip()
+        if not name:
+            continue
+        namespace = str(metadata.get("namespace") or "").strip()
+        ns_text = f" in namespace {namespace}" if namespace else ""
+        if kind == "node":
+            ready = "Unknown"
+            for condition in status.get("conditions") or []:
+                if isinstance(condition, dict) and condition.get("type") == "Ready":
+                    ready = "Ready" if str(condition.get("status")) == "True" else "NotReady"
+                    break
+            observations.append(
+                ExtractedObservation(
+                    source_reference=f"{ref_prefix}nodes/{name}",
+                    observed_at="1970-01-01T00:00:00Z",
+                    content=f"{name} is {ready}",
+                )
+            )
+        elif kind == "persistentvolumeclaim":
+            phase = str(status.get("phase") or "Unknown")
+            observations.append(
+                ExtractedObservation(
+                    source_reference=f"{ref_prefix}pvc/{name}",
+                    observed_at="1970-01-01T00:00:00Z",
+                    content=f"{name} is {phase}{ns_text}",
+                )
+            )
+        elif kind == "pod":
+            phase = str(status.get("phase") or "Unknown")
+            observations.append(
+                ExtractedObservation(
+                    source_reference=f"{ref_prefix}pods/{name}",
+                    observed_at="1970-01-01T00:00:00Z",
+                    content=f"{name} is {phase}{ns_text}",
+                )
+            )
+        elif kind == "service":
+            endpoint = str(spec.get("clusterIP") or "none")
+            observations.append(
+                ExtractedObservation(
+                    source_reference=f"{ref_prefix}services/{name}",
+                    observed_at="1970-01-01T00:00:00Z",
+                    content=f"{name} endpoint is {endpoint}{ns_text}",
+                )
+            )
+        elif kind == "ingress":
+            rules = spec.get("rules") if isinstance(spec.get("rules"), list) else []
+            if not rules:
+                observations.append(
+                    ExtractedObservation(
+                        source_reference=f"{ref_prefix}ingresses/{name}",
+                        observed_at="1970-01-01T00:00:00Z",
+                        content=f"{name} is active{ns_text}",
+                    )
+                )
+                continue
+            for idx, rule in enumerate(rules):
+                if not isinstance(rule, dict):
+                    continue
+                host = str(rule.get("host") or "*")
+                paths = []
+                http = rule.get("http") if isinstance(rule.get("http"), dict) else {}
+                for path_item in http.get("paths") or []:
+                    if isinstance(path_item, dict):
+                        paths.append(str(path_item.get("path") or "/"))
+                path_text = ",".join(paths) if paths else "/"
+                observations.append(
+                    ExtractedObservation(
+                        source_reference=f"{ref_prefix}ingresses/{name}/{idx}",
+                        observed_at="1970-01-01T00:00:00Z",
+                        content=f"{name} routes {host}{path_text}{ns_text}",
+                    )
+                )
+    return observations
+
+
+def extract_kubernetes_observations(source_path: Path) -> list[ExtractedObservation]:
+    payload = json.loads(source_path.read_text(encoding="utf-8"))
+    return _kubernetes_observations(_extract_kubernetes_items(payload))
+
+
+def _extract_argocd_apps(payload: object) -> list[dict[str, Any]]:
+    if isinstance(payload, dict):
+        apps = payload.get("items")
+        if isinstance(apps, list):
+            return [item for item in apps if isinstance(item, dict)]
+        if payload.get("metadata") or payload.get("name"):
+            return [payload]
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    return []
+
+
+def _argocd_observations(apps: list[dict[str, Any]], *, prefix: str = "applications") -> list[ExtractedObservation]:
+    observations: list[ExtractedObservation] = []
+    deduped: dict[str, dict[str, Any]] = {}
+    for app in apps:
+        metadata = app.get("metadata") if isinstance(app.get("metadata"), dict) else {}
+        name = str(metadata.get("name") or app.get("name") or "").strip()
+        if name:
+            deduped[name] = app
+    for name in sorted(deduped):
+        app = deduped[name]
+        status = app.get("status") if isinstance(app.get("status"), dict) else {}
+        sync = status.get("sync") if isinstance(status.get("sync"), dict) else {}
+        health = status.get("health") if isinstance(status.get("health"), dict) else {}
+        spec = app.get("spec") if isinstance(app.get("spec"), dict) else {}
+        source = spec.get("source") if isinstance(spec.get("source"), dict) else {}
+        sync_status = str(sync.get("status") or app.get("syncStatus") or "").strip()
+        health_status = str(health.get("status") or app.get("healthStatus") or "").strip()
+        repo = str(source.get("repoURL") or app.get("repoURL") or "").strip()
+        revision = str(source.get("targetRevision") or app.get("targetRevision") or "").strip()
+        if sync_status:
+            observations.append(
+                ExtractedObservation(
+                    source_reference=f"{prefix}/{name}",
+                    observed_at="1970-01-01T00:00:00Z",
+                    content=f"{name} is {sync_status}",
+                )
+            )
+        if health_status:
+            observations.append(
+                ExtractedObservation(
+                    source_reference=f"{prefix}/{name}/health",
+                    observed_at="1970-01-01T00:00:00Z",
+                    content=f"{name} health is {health_status}",
+                )
+            )
+        if repo:
+            version = revision or "unknown"
+            observations.append(
+                ExtractedObservation(
+                    source_reference=f"{prefix}/{name}/repository",
+                    observed_at="1970-01-01T00:00:00Z",
+                    content=f"{name} tracks {repo}@{version}",
+                )
+            )
+    return observations
+
+
+def extract_argocd_observations(source_path: Path) -> list[ExtractedObservation]:
+    documents: list[object] = []
+    if source_path.is_file():
+        documents.append(json.loads(source_path.read_text(encoding="utf-8")))
+    else:
+        for path in sorted(source_path.rglob("*.json")):
+            documents.append(json.loads(path.read_text(encoding="utf-8")))
+    apps: list[dict[str, Any]] = []
+    for document in documents:
+        apps.extend(_extract_argocd_apps(document))
+    return _argocd_observations(apps)
+
+
+def _decode_json_documents(text: str) -> list[object]:
+    stripped = text.strip()
+    if not stripped:
+        return []
+    decoder = json.JSONDecoder()
+    docs: list[object] = []
+    idx = 0
+    while idx < len(stripped):
+        while idx < len(stripped) and stripped[idx].isspace():
+            idx += 1
+        if idx >= len(stripped):
+            break
+        obj, end = decoder.raw_decode(stripped, idx)
+        docs.append(obj)
+        idx = end
+    return docs
+
+
+def _ansible_json_payload(path: Path) -> dict[str, Any]:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(raw, dict):
+        return raw
+    return {"stdout": json.dumps(raw)}
+
+
+def _ansible_host_and_tier(source_path: Path, file_path: Path) -> tuple[str, str]:
+    rel = file_path.relative_to(source_path)
+    if len(rel.parts) == 1:
+        return rel.stem, "setup"
+    host = rel.parts[0]
+    for part in rel.parts[1:-1]:
+        if part in {"setup", "k8s", "nfs", "argocd"}:
+            return host, part
+    stem = Path(rel.name).stem
+    if stem in {"setup", "k8s", "nfs", "argocd"}:
+        return host, stem
+    return host, "setup"
+
+
+def extract_ansible_facts_observations(source_path: Path) -> list[ExtractedObservation]:
+    observations: list[ExtractedObservation] = []
+    files = [source_path] if source_path.is_file() else sorted(path for path in source_path.rglob("*") if path.is_file())
+    for path in files:
+        host, tier = _ansible_host_and_tier(source_path, path) if source_path.is_dir() else (source_path.stem, "setup")
+        payload = _ansible_json_payload(path)
+        if tier == "setup":
+            facts = payload.get("ansible_facts")
+            if not isinstance(facts, dict):
+                continue
+            hostname = str(facts.get("ansible_hostname") or host).strip() or host
+            observations.append(
+                ExtractedObservation(
+                    source_reference=f"setup/hostname/{hostname}",
+                    observed_at="1970-01-01T00:00:00Z",
+                    content=f"{hostname} is host",
+                )
+            )
+            for fact_key in ("ansible_distribution", "ansible_kernel", "ansible_processor_vcpus"):
+                if fact_key in facts:
+                    observations.append(
+                        ExtractedObservation(
+                            source_reference=f"setup/{fact_key}",
+                            observed_at="1970-01-01T00:00:00Z",
+                            content=f"{hostname} is {fact_key}={facts[fact_key]}",
+                        )
+                    )
+        elif tier == "k8s":
+            stdout = str(payload.get("stdout") or "").strip()
+            for document in _decode_json_documents(stdout):
+                observations.extend(_kubernetes_observations(_extract_kubernetes_items(document), prefix="k8s"))
+        elif tier == "nfs":
+            stdout = str(payload.get("stdout") or "")
+            lines = [line.strip() for line in stdout.splitlines() if line.strip()]
+            export_paths = {line.split()[0] for line in lines if line.startswith("/")}
+            for export_path in sorted(export_paths):
+                observations.append(
+                    ExtractedObservation(
+                        source_reference=f"nfs/exports/{host}",
+                        observed_at="1970-01-01T00:00:00Z",
+                        content=f"{export_path} is active",
+                    )
+                )
+            for line in lines:
+                if " type nfs" in line and " on " in line:
+                    mount_target = line.split(" on ", 1)[1].split(" type ", 1)[0].strip()
+                    observations.append(
+                        ExtractedObservation(
+                            source_reference=f"nfs/mounts/{host}",
+                            observed_at="1970-01-01T00:00:00Z",
+                            content=f"{mount_target} is mounted",
+                        )
+                    )
+        elif tier == "argocd":
+            stdout = str(payload.get("stdout") or "").strip()
+            for document in _decode_json_documents(stdout):
+                observations.extend(_argocd_observations(_extract_argocd_apps(document), prefix="argocd/applications"))
+    return observations
+
+
 ENTITY_PATTERN = re.compile(r"\b([A-Z][a-zA-Z0-9]+(?:\s+[A-Z][a-zA-Z0-9]+)*)\b")
 ALIAS_PATTERN = re.compile(r"(?P<main>[A-Z][\w ]+?)\s+(?:aka|AKA)\s+(?P<alias>[A-Z][\w ]+)")
-IS_PATTERN = re.compile(r"(?P<subject>[A-Z][\w ]+?)\s+is\s+(?P<object>[^.]+)", re.IGNORECASE)
+IS_PATTERN = re.compile(r"(?P<subject>[A-Za-z0-9][\w\-./: ]+?)\s+is\s+(?P<object>[^.]+)", re.IGNORECASE)
 
 
 def extract_entity_candidates(text: str) -> list[str]:

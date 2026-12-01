@@ -1,0 +1,3 @@
+{
+  "stdout": "[{\"metadata\":{\"name\":\"my-app\"},\"status\":{\"sync\":{\"status\":\"Synced\"},\"health\":{\"status\":\"Healthy\"}},\"spec\":{\"source\":{\"repoURL\":\"https://github.com/acme/app\",\"targetRevision\":\"main\"}}}]"
+}

@@ -136,7 +136,7 @@
       "id": "home-infrastructure",
       "name": "Home Infrastructure / Sysadmin",
       "overrides_bundled": false,
-      "path": "/Users/zloeber/Projects-Personal/worldgen/src/worldgen/bundled_templates/home-infrastructure/1.0.0/template.json",
+      "path": "bundled_templates/home-infrastructure/1.0.0/template.json",
       "source": "bundled",
       "version": "1.0.0"
     }

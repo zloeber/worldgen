@@ -45,6 +45,16 @@ def test_committed_demo_is_valid() -> None:
     assert validate_world(COMMITTED) == []
 
 
+def test_committed_demo_has_no_machine_paths() -> None:
+    """Committed artifacts must not embed absolute paths from whoever generated them."""
+    markers = {str(ROOT), str(Path.home())}
+    for path in COMMITTED.rglob("*"):
+        if path.is_file() and path.suffix in {".json", ".md", ".jsonl"}:
+            text = path.read_text(encoding="utf-8")
+            for marker in markers:
+                assert marker not in text, f"{path.relative_to(ROOT)} embeds {marker}"
+
+
 def test_explorer_loads_committed_demo() -> None:
     pytest.importorskip("starlette")
     from starlette.testclient import TestClient

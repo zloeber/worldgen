@@ -88,6 +88,13 @@ def _scan_root(root: Path, source: str) -> dict[tuple[str, str], dict[str, Any]]
     return found
 
 
+def _portable_path(resolution: dict[str, Any]) -> str:
+    """Path to persist in proposals. Bundled templates are package-relative so records carry no machine path."""
+    if resolution["source"] == "bundled":
+        return f"bundled_templates/{Path(resolution['path']).relative_to(BUNDLED_ROOT).as_posix()}"
+    return resolution["path"]
+
+
 def _resolve(world_path: Path) -> dict[tuple[str, str], dict[str, Any]]:
     bundled = _scan_root(BUNDLED_ROOT, "bundled")
     local = _scan_root(world_path / LOCAL_DIRNAME, "local")
@@ -165,7 +172,7 @@ def propose_template_application(
             "version": template["version"],
             "name": template["name"],
             "source": resolution["source"],
-            "path": resolution["path"],
+            "path": _portable_path(resolution),
             "content_hash": resolution["content_hash"],
             "overrides_bundled": resolution["overrides_bundled"],
         },

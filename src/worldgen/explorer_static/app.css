@@ -1,4 +1,20 @@
-:root { --fg: #1f2328; --muted: #656d76; --line: #d8dee4; --bg: #fff; --accent: #0550ae; --soft: #f6f8fa; }
+/* Palettes. theme.js sets data-theme on <html> (OS preference by default, user choice persisted). */
+:root {
+  color-scheme: light;
+  --fg: #1f2328; --muted: #656d76; --line: #d8dee4; --bg: #fff; --accent: #0550ae; --soft: #f6f8fa;
+  --on-accent: #fff; --on-btn: #fff;
+  --edge: #57606a; --node-fill: #fff; --focus-fill: #ddf4ff;
+  --ok: #2da44e; --ok-text: #1a7f37; --bad: #cf222e; --bad-text: #a40e26; --warn: #bf8700; --warn-text: #7d4e00;
+  --notice-bg: #fff8c5; --btn-ok: #1a7f37; --btn-bad: #a40e26;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --fg: #e6edf3; --muted: #8b949e; --line: #30363d; --bg: #0d1117; --accent: #58a6ff; --soft: #161b22;
+  --on-accent: #0d1117; --on-btn: #fff;
+  --edge: #8b949e; --node-fill: #0d1117; --focus-fill: #0c2d6b;
+  --ok: #3fb950; --ok-text: #56d364; --bad: #f85149; --bad-text: #ff7b72; --warn: #d29922; --warn-text: #e3b341;
+  --notice-bg: #3b2e00; --btn-ok: #238636; --btn-bad: #da3633;
+}
 * { box-sizing: border-box; }
 body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
 a { color: var(--accent); }
@@ -7,8 +23,10 @@ a { color: var(--accent); }
 nav { display: flex; flex-wrap: wrap; gap: .25rem; }
 nav a { padding: .2rem .6rem; border-radius: 6px; text-decoration: none; color: var(--fg); }
 nav a:hover { background: var(--line); }
-nav a.active { background: var(--accent); color: #fff; }
+nav a.active { background: var(--accent); color: var(--on-accent); }
 .world-path { margin-left: auto; color: var(--muted); font-size: .85rem; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme-toggle { background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; padding: .15rem .6rem; font-size: .85rem; }
+.theme-toggle:hover { background: var(--line); }
 main { max-width: 64rem; margin: 0 auto; padding: 1.25rem; }
 .site-footer { max-width: 64rem; margin: 0 auto; padding: 1rem 1.25rem; color: var(--muted); font-size: .85rem; }
 h1 { margin-top: 0; }
@@ -22,33 +40,34 @@ pre.json { background: var(--soft); border: 1px solid var(--line); border-radius
 .filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: 1rem; }
 .filters label { display: flex; flex-direction: column; font-size: .85rem; color: var(--muted); }
 input, select, button { font: inherit; padding: .3rem .5rem; }
+input, select, textarea { color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
 .tag, .status { display: inline-block; padding: 0 .5rem; border-radius: 999px; border: 1px solid var(--line); font-size: .8rem; }
-.status-accepted { border-color: #2da44e; color: #1a7f37; }
-.status-rejected, .status-conflicting { border-color: #cf222e; color: #a40e26; }
-.status-candidate, .status-proposed { border-color: #bf8700; color: #7d4e00; }
+.status-accepted { border-color: var(--ok); color: var(--ok-text); }
+.status-rejected, .status-conflicting { border-color: var(--bad); color: var(--bad-text); }
+.status-candidate, .status-proposed { border-color: var(--warn); color: var(--warn-text); }
 ul.plain { list-style: none; padding: 0; }
 dl.nested { margin: 0; }
 dt { font-weight: 600; }
 dd { margin: 0 0 .4rem 1rem; }
 .graph-wrap { border: 1px solid var(--line); border-radius: 6px; background: var(--soft); }
 #graph-svg { display: block; width: 100%; height: 28rem; }
-#graph-svg .edge { stroke: #57606a; stroke-width: 1.5; fill: none; }
+#graph-svg .edge { stroke: var(--edge); stroke-width: 1.5; fill: none; }
 #graph-svg .edge-co_occurrence { stroke-dasharray: 2 4; }
 #graph-svg .edge-inferred { stroke-dasharray: 6 4; }
-#graph-svg .edge-rejected { stroke: #cf222e; }
-#graph-svg .node circle { fill: #fff; stroke: #57606a; stroke-width: 2; }
-#graph-svg .node.status-accepted circle { stroke: #2da44e; }
-#graph-svg .node.status-candidate circle, #graph-svg .node.status-proposed circle { stroke: #bf8700; }
-#graph-svg .node.status-rejected circle, #graph-svg .node.status-conflicting circle { stroke: #cf222e; }
-#graph-svg .node.focus circle { fill: #ddf4ff; stroke-width: 4; }
+#graph-svg .edge-rejected { stroke: var(--bad); }
+#graph-svg .node circle { fill: var(--node-fill); stroke: var(--edge); stroke-width: 2; }
+#graph-svg .node.status-accepted circle { stroke: var(--ok); }
+#graph-svg .node.status-candidate circle, #graph-svg .node.status-proposed circle { stroke: var(--warn); }
+#graph-svg .node.status-rejected circle, #graph-svg .node.status-conflicting circle { stroke: var(--bad); }
+#graph-svg .node.focus circle { fill: var(--focus-fill); stroke-width: 4; }
 #graph-svg .node text { font-size: 11px; fill: var(--fg); text-anchor: middle; pointer-events: none; }
 #graph-svg a { cursor: pointer; }
 .legend { font-size: .85rem; color: var(--muted); }
-.notice { border: 1px solid #bf8700; background: #fff8c5; border-radius: 6px; padding: .4rem .75rem; }
+.notice { border: 1px solid var(--warn); background: var(--notice-bg); border-radius: 6px; padding: .4rem .75rem; }
 .review-form, .compile-form { display: flex; flex-direction: column; gap: .6rem; max-width: 32rem; margin: .75rem 0; }
 .review-form label, .compile-form label { display: flex; flex-direction: column; font-size: .85rem; color: var(--muted); }
 textarea { font: inherit; padding: .3rem .5rem; }
 .actions { display: flex; gap: .5rem; }
-button.accept { background: #1a7f37; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
-button.reject { background: #a40e26; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
-.compile-form button[type=submit] { background: var(--accent); color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+button.accept { background: var(--btn-ok); color: var(--on-btn); border: 0; border-radius: 6px; cursor: pointer; }
+button.reject { background: var(--btn-bad); color: var(--on-btn); border: 0; border-radius: 6px; cursor: pointer; }
+.compile-form button[type=submit] { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 6px; cursor: pointer; }

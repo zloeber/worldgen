@@ -7,6 +7,7 @@ mutations are explicit, same-origin form POSTs that call the existing services: 
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -207,12 +208,25 @@ def _construct_view(record: dict) -> dict:
     }
 
 
+def _asset_version() -> str:
+    """Short content hash of the theme-critical static files, used to bust browser caches on upgrade.
+
+    The stylesheet and ``theme.js`` must change together; a stale cached stylesheet with a new script
+    would apply ``data-theme="dark"`` to a page that has no dark rules.
+    """
+    digest = hashlib.sha256()
+    for name in ("app.css", "theme.js"):
+        digest.update((STATIC_DIR / name).read_bytes())
+    return digest.hexdigest()[:10]
+
+
 def create_app(world_path: Path) -> Starlette:
     world_path = Path(world_path)
     if not (world_path / "world.json").is_file():
         raise FileNotFoundError(f"not a World: {world_path}")
 
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+    templates.env.globals["asset_version"] = _asset_version()
 
     def render(request: Request, name: str, active: str, status_code: int = 200, **context: object) -> Response:
         context.update(active=active, nav_items=NAV_ITEMS, world_path=str(request.app.state.world_path))

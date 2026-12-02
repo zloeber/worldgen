@@ -168,3 +168,16 @@ Primary references:
 - `scripts/build_demo_world.py`
 - `tests/test_demo_world.py`, `tests/test_utils_clock.py`
 - `examples/demo-world/`
+
+## 2026-12-02 — Explorer dark mode
+
+- Moved every hard-coded Explorer color into CSS variables and added a dark palette; the graph SVG is styled by the same variables.
+- Added `explorer_static/theme.js` (OS preference by default, header toggle, `localStorage` persistence, follows OS changes until the user chooses).
+- Versioned `app.css` and `theme.js` URLs with a content hash. Found while verifying in a browser: a cached old stylesheet plus the new script produced a dark-state page with light styling.
+- Tests assert the palette is complete, no hard-coded colors remain outside the palettes, and asset versions are consistent.
+
+Primary references:
+- `src/worldgen/explorer_static/app.css`, `theme.js`
+- `src/worldgen/explorer_templates/base.html`, `explorer_app.py` (`_asset_version`)
+- `tests/test_explorer_theme.py`
+- `docs/world-explorer.md`

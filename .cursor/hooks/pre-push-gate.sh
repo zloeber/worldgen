@@ -18,9 +18,14 @@ payload = json.load(sys.stdin)
 command = payload.get("command") or ""
 
 push_re = re.compile(r"(^|[\s;|&])git(?:\s+-[^\s]+)*\s+push(?:\s|$)")
-no_verify_re = re.compile(r"(^|\s)(--no-verify|-n)(\s|$)")
+# Only --no-verify bypasses hooks. Note: `git push -n` means --dry-run, not a bypass.
+no_verify_re = re.compile(r"(^|\s)--no-verify(\s|=|$)")
 
-if not push_re.search(command):
+# Quoted text (commit messages, echo arguments) is not a command; strip it before deciding if this is a push.
+quoted_re = re.compile(r"\"[^\"]*\"|\x27[^\x27]*\x27")
+unquoted = quoted_re.sub("\"\"", command)
+
+if not push_re.search(unquoted):
     print(json.dumps({"permission": "allow"}))
     raise SystemExit(0)
 

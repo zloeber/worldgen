@@ -1,0 +1,57 @@
+{
+  "applicable_record_kinds": [
+    "World",
+    "Proposal"
+  ],
+  "depends_on": [
+    "seed-foundation",
+    "ingest-source"
+  ],
+  "deterministic_operations": [
+    "contract and referential-integrity checks"
+  ],
+  "evidence_and_provenance_requirements": [
+    "all findings reference records and evidence"
+  ],
+  "execution_metadata_requirements": [
+    "record rubric version and model metadata when used"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [
+      "deterministic contract check findings"
+    ],
+    "requires_human_review": [
+      "interpretive quality assessments"
+    ]
+  },
+  "id": "evaluate-world",
+  "implementation_status": "planned",
+  "inputs": {
+    "optional": [
+      "criteria"
+    ],
+    "required": []
+  },
+  "model_assisted_operations": [
+    "usefulness and coverage interpretation"
+  ],
+  "name": "Evaluate world",
+  "outputs": [
+    "evaluation report and proposals"
+  ],
+  "prerequisites": [
+    "world has foundational and source-derived records"
+  ],
+  "purpose": "Evaluate completeness, consistency, provenance, temporal integrity, coverage, and usefulness.",
+  "reproducibility": {
+    "deterministic": false,
+    "notes": "Deterministic checks are stable; quality interpretation may vary."
+  },
+  "side_effects_and_mutations": [
+    "proposal/report generation only"
+  ],
+  "validation_requirements": [
+    "evaluation criteria and scores are explicit"
+  ],
+  "version": "1.0.0"
+}

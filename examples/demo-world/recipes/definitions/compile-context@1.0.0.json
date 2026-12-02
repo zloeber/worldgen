@@ -1,0 +1,69 @@
+{
+  "applicable_record_kinds": [
+    "Context",
+    "Entity",
+    "Assertion",
+    "Relationship",
+    "Evidence"
+  ],
+  "depends_on": [
+    "ingest-source"
+  ],
+  "deterministic_operations": [
+    "select entities by explicit refs, task terms, and graph proximity (explicit relationships preferred)",
+    "include accepted constructs relevant to the purpose",
+    "apply entity and assertion size limits and record what they omitted",
+    "render stable JSON and Markdown"
+  ],
+  "evidence_and_provenance_requirements": [
+    "include evidence links, source ids, and a selection reason for every included record",
+    "preserve status, interpretation level, confidence, temporal fields, and conflicts",
+    "include world definition orientation and agent constraints when accepted"
+  ],
+  "execution_metadata_requirements": [
+    "execution id",
+    "input snapshot",
+    "limits and state fingerprint"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [
+      "deterministic context bundles"
+    ],
+    "requires_human_review": []
+  },
+  "id": "compile-context",
+  "implementation_status": "implemented",
+  "inputs": {
+    "optional": [
+      "entity_ids",
+      "max_entities",
+      "max_assertions"
+    ],
+    "required": [
+      "purpose"
+    ]
+  },
+  "model_assisted_operations": [],
+  "name": "Compile context",
+  "outputs": [
+    "Context record (contexts/<id>.json)",
+    "agent-facing Markdown (contexts/<id>.md)"
+  ],
+  "prerequisites": [
+    "world package initialized"
+  ],
+  "purpose": "Produce a bounded, purpose-driven context including evidence, uncertainty, and inclusion rationale.",
+  "reproducibility": {
+    "deterministic": true,
+    "notes": "Identical world state, purpose, entity refs, and limits compile to identical JSON and Markdown."
+  },
+  "side_effects_and_mutations": [
+    "writes contexts/<id>.json and contexts/<id>.md",
+    "does not modify canonical records"
+  ],
+  "validation_requirements": [
+    "context passes Context contract validation",
+    "context includes referenced entity/assertion ids that exist"
+  ],
+  "version": "1.0.0"
+}

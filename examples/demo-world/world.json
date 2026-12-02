@@ -1,0 +1,209 @@
+{
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "definition": {
+    "agent_constraints": [
+      "Never reboot the NAS without asking",
+      "Do not read or print credentials"
+    ],
+    "assumptions": [
+      "Inventory export is current as of the last review"
+    ],
+    "boundaries": [
+      "No work or employer systems",
+      "Credentials are referenced by name, never stored"
+    ],
+    "intended_uses": [
+      "Explain what breaks when a host goes down",
+      "Restore a service from backup"
+    ],
+    "open_questions": [
+      "Is the weekly backup schedule still in use?"
+    ],
+    "provenance": {
+      "answered_fields": [
+        "agent_constraints",
+        "assumptions",
+        "boundaries",
+        "intended_uses",
+        "open_questions",
+        "purpose",
+        "scope",
+        "source_expectations",
+        "terminology"
+      ],
+      "method": "deterministic",
+      "proposal_id": "proposal-8257f3a83d9f"
+    },
+    "purpose": "Model my home lab so an agent can help me troubleshoot and administer it",
+    "scope": "Proxmox host, media and home automation services, NAS storage, DNS, and the home network",
+    "source_expectations": [
+      "Inventory exports",
+      "Runbook notes"
+    ],
+    "template_applications": [
+      {
+        "accepted_contributions": {
+          "characterization_questions": [
+            "What part of your infrastructure should this World represent?",
+            "Which problems should an agent be able to help you troubleshoot?",
+            "Which systems, networks, or accounts are out of scope?",
+            "What names or abbreviations do you use for your devices and services?",
+            "Which exports, configs, or logs will you provide as sources?",
+            "What must an agent never change or read (firewall rules, credentials, backups)?"
+          ],
+          "concepts": [
+            "host or device",
+            "network segment (VLAN, subnet)",
+            "service or application",
+            "storage volume or share",
+            "DNS zone or record",
+            "certificate",
+            "scheduled job or backup",
+            "credential reference (never the secret itself)"
+          ],
+          "context_hints": [
+            "Prefer explicit relationships over co-occurrence when assembling a troubleshooting context.",
+            "Include network segment and DNS context alongside any host or service in scope.",
+            "Exclude credential material from compiled contexts."
+          ],
+          "example_agent_tasks": [
+            "Explain which services are affected if a given host goes down.",
+            "List services that have no recorded backup.",
+            "Summarize what changed on the network between two config exports.",
+            "Draft a restart order for a planned maintenance window."
+          ],
+          "operational_concerns": [
+            "single points of failure",
+            "backup coverage and restore testing",
+            "certificate and domain expiry",
+            "patch and upgrade status",
+            "exposed services and open ports",
+            "dependency order for restarts"
+          ],
+          "related_recipes": [
+            "characterize-world",
+            "ingest-source",
+            "discover-relationships",
+            "discover-domains",
+            "identify-gaps",
+            "compile-context"
+          ],
+          "relationship_types": [
+            "runs_on",
+            "depends_on",
+            "connected_to",
+            "resolves_via",
+            "backed_up_by",
+            "exposed_via",
+            "managed_by"
+          ],
+          "source_types": [
+            "router or firewall configuration export",
+            "DNS zone file",
+            "docker-compose or container manifest",
+            "systemd unit files",
+            "inventory spreadsheet or CMDB export",
+            "syslog or service logs",
+            "backup job reports"
+          ]
+        },
+        "applied_at": "2026-01-01T00:00:00Z",
+        "content_hash": "503bfdb2cc2660c752fdadd2995902d49025ec32e7795bead7269b767d23b43d",
+        "overrides_bundled": false,
+        "proposal_id": "proposal-7831c6d78f11",
+        "proposed_contributions": {
+          "characterization_questions": [
+            "What part of your infrastructure should this World represent?",
+            "Which problems should an agent be able to help you troubleshoot?",
+            "Which systems, networks, or accounts are out of scope?",
+            "What names or abbreviations do you use for your devices and services?",
+            "Which exports, configs, or logs will you provide as sources?",
+            "What must an agent never change or read (firewall rules, credentials, backups)?"
+          ],
+          "concepts": [
+            "host or device",
+            "network segment (VLAN, subnet)",
+            "service or application",
+            "storage volume or share",
+            "DNS zone or record",
+            "certificate",
+            "scheduled job or backup",
+            "credential reference (never the secret itself)"
+          ],
+          "context_hints": [
+            "Prefer explicit relationships over co-occurrence when assembling a troubleshooting context.",
+            "Include network segment and DNS context alongside any host or service in scope.",
+            "Exclude credential material from compiled contexts."
+          ],
+          "example_agent_tasks": [
+            "Explain which services are affected if a given host goes down.",
+            "List services that have no recorded backup.",
+            "Summarize what changed on the network between two config exports.",
+            "Draft a restart order for a planned maintenance window."
+          ],
+          "operational_concerns": [
+            "single points of failure",
+            "backup coverage and restore testing",
+            "certificate and domain expiry",
+            "patch and upgrade status",
+            "exposed services and open ports",
+            "dependency order for restarts"
+          ],
+          "related_recipes": [
+            "characterize-world",
+            "ingest-source",
+            "discover-relationships",
+            "discover-domains",
+            "identify-gaps",
+            "compile-context"
+          ],
+          "relationship_types": [
+            "runs_on",
+            "depends_on",
+            "connected_to",
+            "resolves_via",
+            "backed_up_by",
+            "exposed_via",
+            "managed_by"
+          ],
+          "source_types": [
+            "router or firewall configuration export",
+            "DNS zone file",
+            "docker-compose or container manifest",
+            "systemd unit files",
+            "inventory spreadsheet or CMDB export",
+            "syslog or service logs",
+            "backup job reports"
+          ]
+        },
+        "source": "bundled",
+        "template_id": "home-infrastructure",
+        "version": "1.0.0"
+      }
+    ],
+    "terminology": [
+      {
+        "aliases": [
+          "storage box"
+        ],
+        "definition": "Network attached storage holding media and backups",
+        "term": "NAS"
+      },
+      {
+        "aliases": [
+          "pve"
+        ],
+        "term": "Proxmox"
+      }
+    ],
+    "updated_at": "2026-01-01T00:00:00Z",
+    "version": "1.0.0"
+  },
+  "description": "Synthetic home infrastructure used for characterization, construct, and context demos",
+  "id": "world-b1d69fcd7919",
+  "kind": "World",
+  "name": "Home Lab",
+  "status": "active",
+  "updated_at": "2026-01-01T00:00:00Z"
+}

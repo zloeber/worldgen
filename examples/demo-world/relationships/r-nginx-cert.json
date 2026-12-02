@@ -1,0 +1,14 @@
+{
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "evidence_ids": [
+    "ev-proxy"
+  ],
+  "from_entity_id": "e-nginx",
+  "id": "r-nginx-cert",
+  "kind": "Relationship",
+  "relationship_basis": "explicit",
+  "relationship_type": "depends_on",
+  "status": "candidate",
+  "to_entity_id": "e-cert"
+}

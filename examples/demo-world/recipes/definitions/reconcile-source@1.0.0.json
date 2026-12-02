@@ -1,0 +1,57 @@
+{
+  "applicable_record_kinds": [
+    "Source",
+    "Assertion",
+    "Proposal"
+  ],
+  "depends_on": [
+    "ingest-source"
+  ],
+  "deterministic_operations": [
+    "compare source assertions with existing assertions"
+  ],
+  "evidence_and_provenance_requirements": [
+    "trace each finding to source records"
+  ],
+  "execution_metadata_requirements": [
+    "record deterministic and inference steps separately"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [],
+    "requires_human_review": [
+      "claim supersession proposals"
+    ]
+  },
+  "id": "reconcile-source",
+  "implementation_status": "planned",
+  "inputs": {
+    "optional": [
+      "scope"
+    ],
+    "required": [
+      "source_id"
+    ]
+  },
+  "model_assisted_operations": [
+    "semantic comparison for paraphrased claim overlap"
+  ],
+  "name": "Reconcile source",
+  "outputs": [
+    "proposal(s) for novelty/conflict/supersession"
+  ],
+  "prerequisites": [
+    "ingest-source executed for source_id"
+  ],
+  "purpose": "Compare newly ingested material against existing knowledge and identify novelty, conflicts, and possible supersession.",
+  "reproducibility": {
+    "deterministic": false,
+    "notes": "Inference may vary; deterministic comparison remains stable."
+  },
+  "side_effects_and_mutations": [
+    "proposal generation only by default"
+  ],
+  "validation_requirements": [
+    "all proposals reference evidence ids"
+  ],
+  "version": "1.0.0"
+}

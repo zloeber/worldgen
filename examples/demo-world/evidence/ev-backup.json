@@ -1,0 +1,12 @@
+{
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "excerpt": "The Backup Job copies the NAS to the offsite bucket nightly at 02:00",
+  "id": "ev-backup",
+  "kind": "Evidence",
+  "observation_id": "obs-3",
+  "observed_at": "2026-01-01T00:00:00Z",
+  "source_id": "src-runbook",
+  "source_reference": "obs:obs-3",
+  "status": "recorded"
+}

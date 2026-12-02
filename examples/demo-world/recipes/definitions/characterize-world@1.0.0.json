@@ -1,0 +1,61 @@
+{
+  "applicable_record_kinds": [
+    "World",
+    "Proposal"
+  ],
+  "depends_on": [],
+  "deterministic_operations": [
+    "validate and normalize user answers",
+    "map answers to a definition body",
+    "write a proposal record"
+  ],
+  "evidence_and_provenance_requirements": [
+    "record answered fields and proposal id in definition provenance",
+    "record model metadata when a model refined the wording"
+  ],
+  "execution_metadata_requirements": [
+    "execution id",
+    "input snapshot",
+    "model metadata when used"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [],
+    "requires_human_review": [
+      "the proposed world definition"
+    ]
+  },
+  "id": "characterize-world",
+  "implementation_status": "implemented",
+  "inputs": {
+    "optional": [
+      "model",
+      "model_api_base"
+    ],
+    "required": [
+      "answers"
+    ]
+  },
+  "model_assisted_operations": [
+    "optional LiteLLM rewording of user-supplied answers (no new facts, terms, or items)"
+  ],
+  "name": "Characterize World",
+  "outputs": [
+    "world_characterization Proposal (status proposed)"
+  ],
+  "prerequisites": [
+    "world package initialized"
+  ],
+  "purpose": "Capture what this World is for, its scope, boundaries, terminology, and agent constraints as a reviewable proposal.",
+  "reproducibility": {
+    "deterministic": true,
+    "notes": "Deterministic for identical answers without a model; optional model refinement is recorded in provenance."
+  },
+  "side_effects_and_mutations": [
+    "writes a proposal under proposals/",
+    "does not modify world.json; acceptance is a separate human-governed step"
+  ],
+  "validation_requirements": [
+    "definition body passes characterization schema validation"
+  ],
+  "version": "1.0.0"
+}

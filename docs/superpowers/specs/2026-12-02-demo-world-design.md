@@ -9,6 +9,12 @@ The first draft said records use the fixed `NOW` from the fixture. That holds on
 
 Decision: `utc_now()` honors `WORLDGEN_FIXED_TIME` when set, and the builder sets it to the fixture `NOW`. Unset behavior is unchanged. This is the one production-code change the demo needs, and it is additive.
 
+## Revision (2026-12-02): determinism and git layout
+
+- **Determinism result:** two independent builds were byte-identical across all 78 files, including `indexes/sqlite/world.db`. `demo:check` still compares the SQLite index by logical dump, so it tolerates a future non-deterministic index without a spec change.
+- **Empty directories:** `validate_world` requires `sources/raw`, `sources/excerpts`, and `recipes/executions`. Git does not track empty directories, so a clone would fail validation. The builder writes `.gitkeep` into every empty directory and rewrites the demo `.gitignore` to `sources/raw/*` plus `!sources/raw/.gitkeep`, so the raw-source ignore still applies to real raw sources.
+- **Stacking:** this branch depends on the `task prepush` work in PR [#19](https://github.com/zloeber/worldgen/pull/19), so it is stacked on `chore/pre-push-lint-test`.
+
 ## Goal
 
 Give a new clone of the repository a demo-ready World Package they can open in the World Explorer with no hand-built setup. The demo is the synthetic home-lab story already exercised by the tests, so the committed demo cannot drift from tested behavior.

@@ -1,0 +1,75 @@
+{
+  "approach": "guided_questionnaire",
+  "body": {
+    "agent_constraints": [
+      "Never reboot the NAS without asking",
+      "Do not read or print credentials"
+    ],
+    "assumptions": [
+      "Inventory export is current as of the last review"
+    ],
+    "boundaries": [
+      "No work or employer systems",
+      "Credentials are referenced by name, never stored"
+    ],
+    "intended_uses": [
+      "Explain what breaks when a host goes down",
+      "Restore a service from backup"
+    ],
+    "open_questions": [
+      "Is the weekly backup schedule still in use?"
+    ],
+    "provenance": {
+      "answered_fields": [
+        "agent_constraints",
+        "assumptions",
+        "boundaries",
+        "intended_uses",
+        "open_questions",
+        "purpose",
+        "scope",
+        "source_expectations",
+        "terminology"
+      ],
+      "method": "deterministic",
+      "proposal_id": "proposal-8257f3a83d9f"
+    },
+    "purpose": "Model my home lab so an agent can help me troubleshoot and administer it",
+    "scope": "Proxmox host, media and home automation services, NAS storage, DNS, and the home network",
+    "source_expectations": [
+      "Inventory exports",
+      "Runbook notes"
+    ],
+    "template_applications": [],
+    "terminology": [
+      {
+        "aliases": [
+          "storage box"
+        ],
+        "definition": "Network attached storage holding media and backups",
+        "term": "NAS"
+      },
+      {
+        "aliases": [
+          "pve"
+        ],
+        "term": "Proxmox"
+      }
+    ],
+    "updated_at": "2026-01-01T00:00:00Z",
+    "version": "1.0.0"
+  },
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "decision": {
+    "decided_at": "2026-01-01T00:00:00Z",
+    "note": "reviewed"
+  },
+  "evidence_ids": [],
+  "id": "proposal-8257f3a83d9f",
+  "kind": "Proposal",
+  "proposal_type": "world_characterization",
+  "status": "accepted",
+  "title": "World characterization",
+  "updated_at": "2026-01-01T00:00:00Z"
+}

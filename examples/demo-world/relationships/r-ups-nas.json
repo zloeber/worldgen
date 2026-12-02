@@ -1,0 +1,14 @@
+{
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "evidence_ids": [
+    "ev-ups"
+  ],
+  "from_entity_id": "e-ups",
+  "id": "r-ups-nas",
+  "kind": "Relationship",
+  "relationship_basis": "explicit",
+  "relationship_type": "protects",
+  "status": "candidate",
+  "to_entity_id": "e-nas"
+}

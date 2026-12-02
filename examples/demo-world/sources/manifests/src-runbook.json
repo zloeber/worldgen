@@ -1,0 +1,11 @@
+{
+  "content_hash": "fixture-src-runbook",
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "display_name": "Sysadmin runbook",
+  "id": "src-runbook",
+  "kind": "Source",
+  "origin": "fixture://home-infra/runbook",
+  "source_type": "notes",
+  "status": "ingested"
+}

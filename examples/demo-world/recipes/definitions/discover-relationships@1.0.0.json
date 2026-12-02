@@ -1,0 +1,58 @@
+{
+  "applicable_record_kinds": [
+    "Entity",
+    "Relationship",
+    "Evidence",
+    "Proposal"
+  ],
+  "depends_on": [
+    "ingest-source"
+  ],
+  "deterministic_operations": [
+    "co-occurrence relationship extraction"
+  ],
+  "evidence_and_provenance_requirements": [
+    "trace relationships to supporting excerpts"
+  ],
+  "execution_metadata_requirements": [
+    "record extraction mode and confidence thresholds"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [
+      "co-occurrence links with explicit evidence"
+    ],
+    "requires_human_review": [
+      "inferred semantic relationships"
+    ]
+  },
+  "id": "discover-relationships",
+  "implementation_status": "planned",
+  "inputs": {
+    "optional": [
+      "scope"
+    ],
+    "required": []
+  },
+  "model_assisted_operations": [
+    "infer implicit relationship semantics"
+  ],
+  "name": "Discover relationships",
+  "outputs": [
+    "relationship candidates and proposals"
+  ],
+  "prerequisites": [
+    "entity and evidence records exist"
+  ],
+  "purpose": "Identify explicit, inferred, and co-occurrence relationships.",
+  "reproducibility": {
+    "deterministic": false,
+    "notes": "Co-occurrence is deterministic; inference-assisted semantics are not."
+  },
+  "side_effects_and_mutations": [
+    "candidate relationship writes and/or proposals"
+  ],
+  "validation_requirements": [
+    "all relationships include evidence ids"
+  ],
+  "version": "1.0.0"
+}

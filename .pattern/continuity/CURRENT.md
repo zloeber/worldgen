@@ -18,6 +18,7 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 
 ## Recently completed work
 
+- Added a checked-in, deterministic demo World at `examples/demo-world/` built from the home-lab fixture by `scripts/build_demo_world.py`. `task demo:rebuild` regenerates it and `task demo:check` (also in `task prepush`) fails on drift. `WORLDGEN_FIXED_TIME` pins `utc_now()` for reproducible builds.
 - Enforced local lint + tests before every push via `.githooks/pre-push`, `task prepush`, `task setup` (`core.hooksPath`), and Cursor `.cursor/hooks.json` push gate.
 - Added repository-native development scaffold: root `AGENTS.md`, `.pattern` router/context/patterns/continuity, and `worldgen-development` skill.
 - Added ADR 0002 documenting development-context governance and recipe-system boundary decision.

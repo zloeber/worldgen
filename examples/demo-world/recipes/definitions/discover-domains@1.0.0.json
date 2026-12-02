@@ -1,0 +1,55 @@
+{
+  "applicable_record_kinds": [
+    "Entity",
+    "Relationship",
+    "Evidence",
+    "Proposal"
+  ],
+  "depends_on": [
+    "ingest-source"
+  ],
+  "deterministic_operations": [
+    "token-frequency domain proposal generation",
+    "relationship connected-component proposal generation"
+  ],
+  "evidence_and_provenance_requirements": [
+    "proposal evidence ids trace to evidence records"
+  ],
+  "execution_metadata_requirements": [
+    "record generated proposal ids"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [],
+    "requires_human_review": [
+      "organizational structure proposals"
+    ]
+  },
+  "id": "discover-domains",
+  "implementation_status": "implemented",
+  "inputs": {
+    "optional": [
+      "max_domains"
+    ],
+    "required": []
+  },
+  "model_assisted_operations": [],
+  "name": "Discover domains",
+  "outputs": [
+    "organizational_structure proposals"
+  ],
+  "prerequisites": [
+    "entity and relationship records exist"
+  ],
+  "purpose": "Identify conceptual groupings and overlapping organizational perspectives.",
+  "reproducibility": {
+    "deterministic": true,
+    "notes": "Given identical world state, generated proposal ids and bodies are stable."
+  },
+  "side_effects_and_mutations": [
+    "writes Proposal records only"
+  ],
+  "validation_requirements": [
+    "proposals include evidence ids and candidate domains"
+  ],
+  "version": "1.0.0"
+}

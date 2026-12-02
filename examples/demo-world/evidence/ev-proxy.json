@@ -1,0 +1,12 @@
+{
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "excerpt": "Nginx Proxy exposes Plex on 443 using the TLS Certificate",
+  "id": "ev-proxy",
+  "kind": "Evidence",
+  "observation_id": "obs-5",
+  "observed_at": "2026-01-01T00:00:00Z",
+  "source_id": "src-runbook",
+  "source_reference": "obs:obs-5",
+  "status": "recorded"
+}

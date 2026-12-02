@@ -120,6 +120,8 @@ Do not re-run recipes unless I ask.
 
 ## 8. End-to-end dry run with the fixture (no personal data)
 
+The generated, checked-in result of this flow is `examples/demo-world/` (open it with `task explore-ui WORLD=examples/demo-world`). Regenerate it with `task demo:rebuild`.
+
 ```text
 Using the Worldgen repo tests only (no network, no model):
 

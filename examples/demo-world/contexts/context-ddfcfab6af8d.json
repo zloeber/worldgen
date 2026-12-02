@@ -1,0 +1,847 @@
+{
+  "agent_constraints": [
+    "Never reboot the NAS without asking",
+    "Do not read or print credentials"
+  ],
+  "assertion_ids": [
+    "a-backup-nightly",
+    "a-backup-storage",
+    "a-backup-weekly",
+    "a-nas-storage",
+    "a-pihole-dns",
+    "a-plex-media"
+  ],
+  "assertions": [
+    {
+      "evidence_ids": [
+        "ev-media"
+      ],
+      "id": "a-nas-storage",
+      "interpretation_level": "source_claim",
+      "object_text": "primary storage",
+      "predicate": "is",
+      "source_id": "src-inventory",
+      "status": "candidate",
+      "subject_entity_id": "e-nas",
+      "subject_label": "NAS"
+    },
+    {
+      "evidence_ids": [
+        "ev-media"
+      ],
+      "id": "a-plex-media",
+      "interpretation_level": "accepted",
+      "object_text": "media server",
+      "predicate": "is",
+      "source_id": "src-inventory",
+      "status": "accepted",
+      "subject_entity_id": "e-plex",
+      "subject_label": "Plex"
+    },
+    {
+      "evidence_ids": [
+        "ev-backup"
+      ],
+      "id": "a-backup-storage",
+      "interpretation_level": "source_claim",
+      "object_text": "primary storage",
+      "predicate": "is",
+      "source_id": "src-runbook",
+      "status": "candidate",
+      "subject_entity_id": "e-backup",
+      "subject_label": "Backup Job"
+    },
+    {
+      "confidence": 0.7,
+      "conflicts_with": [
+        "a-backup-weekly"
+      ],
+      "evidence_ids": [
+        "ev-backup"
+      ],
+      "id": "a-backup-nightly",
+      "interpretation_level": "source_claim",
+      "object_text": "nightly",
+      "predicate": "is",
+      "source_id": "src-runbook",
+      "status": "conflicting",
+      "subject_entity_id": "e-backup",
+      "subject_label": "Backup Job"
+    },
+    {
+      "confidence": 0.4,
+      "conflicts_with": [
+        "a-backup-nightly"
+      ],
+      "evidence_ids": [
+        "ev-backup-old"
+      ],
+      "id": "a-backup-weekly",
+      "interpretation_level": "source_claim",
+      "object_text": "weekly",
+      "predicate": "is",
+      "source_id": "src-inventory",
+      "status": "conflicting",
+      "subject_entity_id": "e-backup",
+      "subject_label": "Backup Job",
+      "valid_until": "2026-06-01T00:00:00Z"
+    },
+    {
+      "evidence_ids": [
+        "ev-dns"
+      ],
+      "id": "a-pihole-dns",
+      "interpretation_level": "source_claim",
+      "object_text": "DNS resolver",
+      "predicate": "is",
+      "source_id": "src-runbook",
+      "status": "candidate",
+      "subject_entity_id": "e-pihole",
+      "subject_label": "Pi-hole"
+    }
+  ],
+  "compilation": {
+    "algorithm_version": "1.0.0",
+    "compiled_at": "2026-01-01T00:00:00Z",
+    "input_entity_ids": [],
+    "limits": {
+      "max_assertions": 80,
+      "max_entities": 40
+    },
+    "recipe": {
+      "id": "compile-context",
+      "version": "1.0.0"
+    },
+    "state_fingerprint": "aa3d01b395a05a18",
+    "world_id": "world-b1d69fcd7919",
+    "world_name": "Home Lab"
+  },
+  "conflicts": [
+    {
+      "assertion_ids": [
+        "a-backup-nightly",
+        "a-backup-weekly"
+      ],
+      "counterparts_omitted": []
+    }
+  ],
+  "construct_ids": [
+    "proposal-2397439842af"
+  ],
+  "constructs": [
+    {
+      "alternatives": [],
+      "basis": "explicit_relationships",
+      "caveats": [
+        "Derived from one entity's direct explicit relationships; neighbours may belong to other groupings too."
+      ],
+      "description": "5 entities (NAS, Nginx Proxy, Pi-hole, Plex, Proxmox) are directly related through explicit relationships.",
+      "discovery_method": "deterministic",
+      "id": "proposal-2397439842af",
+      "kind": "group",
+      "label": "Plex group",
+      "member_entity_ids": [
+        "e-nas",
+        "e-nginx",
+        "e-pihole",
+        "e-plex",
+        "e-proxmox"
+      ],
+      "members_in_context": [
+        "e-nas",
+        "e-nginx",
+        "e-pihole",
+        "e-plex",
+        "e-proxmox"
+      ],
+      "status": "accepted",
+      "supporting_evidence_ids": [
+        "ev-dns",
+        "ev-media",
+        "ev-proxy",
+        "ev-runs"
+      ]
+    }
+  ],
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "description": "Deterministically compiled, purpose-driven view of existing World records.",
+  "entities": [
+    {
+      "aliases": [
+        "storage box"
+      ],
+      "id": "e-nas",
+      "label": "NAS",
+      "relevance_score": 26.0,
+      "source_ids": [
+        "src-inventory",
+        "src-runbook"
+      ],
+      "status": "candidate"
+    },
+    {
+      "aliases": [],
+      "id": "e-plex",
+      "label": "Plex",
+      "relevance_score": 21.0,
+      "source_ids": [
+        "src-inventory",
+        "src-runbook"
+      ],
+      "status": "candidate"
+    },
+    {
+      "aliases": [
+        "pve"
+      ],
+      "id": "e-proxmox",
+      "label": "Proxmox",
+      "relevance_score": 10.5,
+      "source_ids": [
+        "src-inventory",
+        "src-runbook"
+      ],
+      "status": "candidate"
+    },
+    {
+      "aliases": [],
+      "id": "e-backup",
+      "label": "Backup Job",
+      "relevance_score": 10.0,
+      "source_ids": [
+        "src-inventory",
+        "src-runbook"
+      ],
+      "status": "candidate"
+    },
+    {
+      "aliases": [],
+      "id": "e-nginx",
+      "label": "Nginx Proxy",
+      "relevance_score": 9.0,
+      "source_ids": [
+        "src-inventory",
+        "src-runbook"
+      ],
+      "status": "candidate"
+    },
+    {
+      "aliases": [],
+      "id": "e-pihole",
+      "label": "Pi-hole",
+      "relevance_score": 9.0,
+      "source_ids": [
+        "src-inventory",
+        "src-runbook"
+      ],
+      "status": "candidate"
+    },
+    {
+      "aliases": [],
+      "id": "e-ups",
+      "label": "UPS",
+      "relevance_score": 5.0,
+      "source_ids": [
+        "src-inventory",
+        "src-runbook"
+      ],
+      "status": "candidate"
+    },
+    {
+      "aliases": [],
+      "id": "e-switch",
+      "label": "Core Switch",
+      "relevance_score": 4.0,
+      "source_ids": [
+        "src-inventory",
+        "src-runbook"
+      ],
+      "status": "candidate"
+    },
+    {
+      "aliases": [
+        "HA"
+      ],
+      "id": "e-homeassistant",
+      "label": "Home Assistant",
+      "relevance_score": 4.0,
+      "source_ids": [
+        "src-inventory",
+        "src-runbook"
+      ],
+      "status": "candidate"
+    },
+    {
+      "aliases": [],
+      "id": "e-cert",
+      "label": "TLS Certificate",
+      "relevance_score": 2.0,
+      "source_ids": [
+        "src-inventory",
+        "src-runbook"
+      ],
+      "status": "candidate"
+    }
+  ],
+  "entity_ids": [
+    "e-backup",
+    "e-cert",
+    "e-homeassistant",
+    "e-nas",
+    "e-nginx",
+    "e-pihole",
+    "e-plex",
+    "e-proxmox",
+    "e-switch",
+    "e-ups"
+  ],
+  "epistemic_notes": [
+    "Assertions are source claims or interpretations; candidate and conflicting assertions are not verified facts.",
+    "Constructs are accepted organizational interpretations, not observed facts.",
+    "Inferred and co-occurrence relationships are weaker than explicit relationships.",
+    "Conflicting assertions are listed side by side; none has been resolved."
+  ],
+  "evidence": [
+    {
+      "excerpt": "The Backup Job copies the NAS to the offsite bucket nightly at 02:00",
+      "excerpt_truncated": false,
+      "id": "ev-backup",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "source_id": "src-runbook",
+      "source_reference": "obs:obs-3",
+      "status": "recorded"
+    },
+    {
+      "excerpt": "Backup Job last ran weekly",
+      "excerpt_truncated": false,
+      "id": "ev-backup-old",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "source_id": "src-inventory",
+      "source_reference": "obs:obs-2",
+      "status": "recorded"
+    },
+    {
+      "excerpt": "Pi-hole resolves local DNS for Plex and Home Assistant",
+      "excerpt_truncated": false,
+      "id": "ev-dns",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "source_id": "src-runbook",
+      "source_reference": "obs:obs-4",
+      "status": "recorded"
+    },
+    {
+      "excerpt": "Plex stores its media library on the NAS share",
+      "excerpt_truncated": false,
+      "id": "ev-media",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "source_id": "src-inventory",
+      "source_reference": "obs:obs-2",
+      "status": "recorded"
+    },
+    {
+      "excerpt": "Router connects to the Core Switch; Proxmox connects to the Core Switch",
+      "excerpt_truncated": false,
+      "id": "ev-net",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "source_id": "src-inventory",
+      "source_reference": "obs:obs-6",
+      "status": "recorded"
+    },
+    {
+      "excerpt": "Nginx Proxy exposes Plex on 443 using the TLS Certificate",
+      "excerpt_truncated": false,
+      "id": "ev-proxy",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "source_id": "src-runbook",
+      "source_reference": "obs:obs-5",
+      "status": "recorded"
+    },
+    {
+      "excerpt": "Proxmox runs Plex and Home Assistant as guests",
+      "excerpt_truncated": false,
+      "id": "ev-runs",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "source_id": "src-inventory",
+      "source_reference": "obs:obs-1",
+      "status": "recorded"
+    },
+    {
+      "excerpt": "The UPS protects the NAS and the Core Switch",
+      "excerpt_truncated": false,
+      "id": "ev-ups",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "source_id": "src-runbook",
+      "source_reference": "obs:obs-7",
+      "status": "recorded"
+    }
+  ],
+  "evidence_ids": [
+    "ev-backup",
+    "ev-backup-old",
+    "ev-dns",
+    "ev-media",
+    "ev-net",
+    "ev-proxy",
+    "ev-runs",
+    "ev-ups"
+  ],
+  "excluded": {
+    "assertion_ids_over_limit": [],
+    "entity_ids_over_limit": [],
+    "relationship_ids_over_limit": []
+  },
+  "id": "context-ddfcfab6af8d",
+  "kind": "Context",
+  "markdown_path": "contexts/context-ddfcfab6af8d.md",
+  "missing_knowledge": [
+    "No assertions selected for entity TLS Certificate (e-cert).",
+    "No assertions selected for entity Home Assistant (e-homeassistant).",
+    "No assertions selected for entity Nginx Proxy (e-nginx).",
+    "No assertions selected for entity Proxmox (e-proxmox).",
+    "No assertions selected for entity Core Switch (e-switch).",
+    "No assertions selected for entity UPS (e-ups)."
+  ],
+  "purpose": "Plex is down: restore the media library from the NAS backup",
+  "relationship_ids": [
+    "r-backup-proxmox-co",
+    "r-ha-dns",
+    "r-ha-proxmox",
+    "r-nas-backup",
+    "r-nginx-cert",
+    "r-plex-dns",
+    "r-plex-nas",
+    "r-plex-nginx",
+    "r-plex-proxmox",
+    "r-proxmox-switch",
+    "r-ups-nas",
+    "r-ups-switch"
+  ],
+  "relationships": [
+    {
+      "evidence_ids": [
+        "ev-dns"
+      ],
+      "from_entity_id": "e-homeassistant",
+      "id": "r-ha-dns",
+      "relationship_basis": "explicit",
+      "relationship_type": "resolves_via",
+      "status": "candidate",
+      "to_entity_id": "e-pihole"
+    },
+    {
+      "evidence_ids": [
+        "ev-runs"
+      ],
+      "from_entity_id": "e-homeassistant",
+      "id": "r-ha-proxmox",
+      "relationship_basis": "explicit",
+      "relationship_type": "runs_on",
+      "status": "candidate",
+      "to_entity_id": "e-proxmox"
+    },
+    {
+      "evidence_ids": [
+        "ev-backup"
+      ],
+      "from_entity_id": "e-nas",
+      "id": "r-nas-backup",
+      "relationship_basis": "explicit",
+      "relationship_type": "backed_up_by",
+      "status": "candidate",
+      "to_entity_id": "e-backup"
+    },
+    {
+      "evidence_ids": [
+        "ev-proxy"
+      ],
+      "from_entity_id": "e-nginx",
+      "id": "r-nginx-cert",
+      "relationship_basis": "explicit",
+      "relationship_type": "depends_on",
+      "status": "candidate",
+      "to_entity_id": "e-cert"
+    },
+    {
+      "evidence_ids": [
+        "ev-dns"
+      ],
+      "from_entity_id": "e-plex",
+      "id": "r-plex-dns",
+      "relationship_basis": "explicit",
+      "relationship_type": "resolves_via",
+      "status": "candidate",
+      "to_entity_id": "e-pihole"
+    },
+    {
+      "evidence_ids": [
+        "ev-media"
+      ],
+      "from_entity_id": "e-plex",
+      "id": "r-plex-nas",
+      "relationship_basis": "explicit",
+      "relationship_type": "depends_on",
+      "status": "candidate",
+      "to_entity_id": "e-nas"
+    },
+    {
+      "evidence_ids": [
+        "ev-proxy"
+      ],
+      "from_entity_id": "e-plex",
+      "id": "r-plex-nginx",
+      "relationship_basis": "explicit",
+      "relationship_type": "exposed_via",
+      "status": "candidate",
+      "to_entity_id": "e-nginx"
+    },
+    {
+      "evidence_ids": [
+        "ev-runs"
+      ],
+      "from_entity_id": "e-plex",
+      "id": "r-plex-proxmox",
+      "relationship_basis": "explicit",
+      "relationship_type": "runs_on",
+      "status": "candidate",
+      "to_entity_id": "e-proxmox"
+    },
+    {
+      "evidence_ids": [
+        "ev-net"
+      ],
+      "from_entity_id": "e-proxmox",
+      "id": "r-proxmox-switch",
+      "relationship_basis": "explicit",
+      "relationship_type": "connected_to",
+      "status": "candidate",
+      "to_entity_id": "e-switch"
+    },
+    {
+      "evidence_ids": [
+        "ev-ups"
+      ],
+      "from_entity_id": "e-ups",
+      "id": "r-ups-nas",
+      "relationship_basis": "explicit",
+      "relationship_type": "protects",
+      "status": "candidate",
+      "to_entity_id": "e-nas"
+    },
+    {
+      "evidence_ids": [
+        "ev-ups"
+      ],
+      "from_entity_id": "e-ups",
+      "id": "r-ups-switch",
+      "relationship_basis": "explicit",
+      "relationship_type": "protects",
+      "status": "candidate",
+      "to_entity_id": "e-switch"
+    },
+    {
+      "evidence_ids": [
+        "ev-backup"
+      ],
+      "from_entity_id": "e-backup",
+      "id": "r-backup-proxmox-co",
+      "relationship_basis": "co_occurrence",
+      "relationship_type": "co_mentioned",
+      "status": "candidate",
+      "to_entity_id": "e-proxmox"
+    }
+  ],
+  "selection_reasons": [
+    {
+      "id": "e-backup",
+      "kind": "entity",
+      "reasons": [
+        "assertion_match:a-backup-storage",
+        "explicit_relationship:r-nas-backup",
+        "term_match:backup"
+      ]
+    },
+    {
+      "id": "e-cert",
+      "kind": "entity",
+      "reasons": [
+        "explicit_relationship_2hop:r-nginx-cert"
+      ]
+    },
+    {
+      "id": "e-homeassistant",
+      "kind": "entity",
+      "reasons": [
+        "explicit_relationship_2hop:r-ha-dns",
+        "explicit_relationship_2hop:r-ha-proxmox"
+      ]
+    },
+    {
+      "id": "e-nas",
+      "kind": "entity",
+      "reasons": [
+        "assertion_match:a-nas-storage",
+        "explicit_relationship:r-nas-backup",
+        "explicit_relationship:r-plex-nas",
+        "member_of_construct:proposal-2397439842af",
+        "name_match:nas",
+        "name_match:storage box"
+      ]
+    },
+    {
+      "id": "e-nginx",
+      "kind": "entity",
+      "reasons": [
+        "explicit_relationship:r-plex-nginx",
+        "member_of_construct:proposal-2397439842af"
+      ]
+    },
+    {
+      "id": "e-pihole",
+      "kind": "entity",
+      "reasons": [
+        "explicit_relationship:r-plex-dns",
+        "member_of_construct:proposal-2397439842af"
+      ]
+    },
+    {
+      "id": "e-plex",
+      "kind": "entity",
+      "reasons": [
+        "assertion_match:a-plex-media",
+        "explicit_relationship:r-plex-nas",
+        "member_of_construct:proposal-2397439842af",
+        "name_match:plex"
+      ]
+    },
+    {
+      "id": "e-proxmox",
+      "kind": "entity",
+      "reasons": [
+        "co_occurrence_relationship:r-backup-proxmox-co",
+        "explicit_relationship:r-plex-proxmox",
+        "member_of_construct:proposal-2397439842af"
+      ]
+    },
+    {
+      "id": "e-switch",
+      "kind": "entity",
+      "reasons": [
+        "explicit_relationship_2hop:r-proxmox-switch",
+        "explicit_relationship_2hop:r-ups-switch"
+      ]
+    },
+    {
+      "id": "e-ups",
+      "kind": "entity",
+      "reasons": [
+        "explicit_relationship:r-ups-nas"
+      ]
+    },
+    {
+      "id": "a-backup-nightly",
+      "kind": "assertion",
+      "reasons": [
+        "subject_selected:e-backup"
+      ]
+    },
+    {
+      "id": "a-backup-storage",
+      "kind": "assertion",
+      "reasons": [
+        "assertion_text_match:storage",
+        "subject_selected:e-backup"
+      ]
+    },
+    {
+      "id": "a-backup-weekly",
+      "kind": "assertion",
+      "reasons": [
+        "conflicts_with:a-backup-nightly",
+        "subject_selected:e-backup"
+      ]
+    },
+    {
+      "id": "a-nas-storage",
+      "kind": "assertion",
+      "reasons": [
+        "assertion_text_match:storage",
+        "subject_selected:e-nas"
+      ]
+    },
+    {
+      "id": "a-pihole-dns",
+      "kind": "assertion",
+      "reasons": [
+        "subject_selected:e-pihole"
+      ]
+    },
+    {
+      "id": "a-plex-media",
+      "kind": "assertion",
+      "reasons": [
+        "assertion_text_match:media",
+        "subject_selected:e-plex"
+      ]
+    },
+    {
+      "id": "r-backup-proxmox-co",
+      "kind": "relationship",
+      "reasons": [
+        "links_selected_entities"
+      ]
+    },
+    {
+      "id": "r-ha-dns",
+      "kind": "relationship",
+      "reasons": [
+        "links_selected_entities"
+      ]
+    },
+    {
+      "id": "r-ha-proxmox",
+      "kind": "relationship",
+      "reasons": [
+        "links_selected_entities"
+      ]
+    },
+    {
+      "id": "r-nas-backup",
+      "kind": "relationship",
+      "reasons": [
+        "links_selected_entities"
+      ]
+    },
+    {
+      "id": "r-nginx-cert",
+      "kind": "relationship",
+      "reasons": [
+        "links_selected_entities"
+      ]
+    },
+    {
+      "id": "r-plex-dns",
+      "kind": "relationship",
+      "reasons": [
+        "links_selected_entities"
+      ]
+    },
+    {
+      "id": "r-plex-nas",
+      "kind": "relationship",
+      "reasons": [
+        "links_selected_entities"
+      ]
+    },
+    {
+      "id": "r-plex-nginx",
+      "kind": "relationship",
+      "reasons": [
+        "links_selected_entities"
+      ]
+    },
+    {
+      "id": "r-plex-proxmox",
+      "kind": "relationship",
+      "reasons": [
+        "links_selected_entities"
+      ]
+    },
+    {
+      "id": "r-proxmox-switch",
+      "kind": "relationship",
+      "reasons": [
+        "links_selected_entities"
+      ]
+    },
+    {
+      "id": "r-ups-nas",
+      "kind": "relationship",
+      "reasons": [
+        "links_selected_entities"
+      ]
+    },
+    {
+      "id": "r-ups-switch",
+      "kind": "relationship",
+      "reasons": [
+        "links_selected_entities"
+      ]
+    },
+    {
+      "id": "proposal-2397439842af",
+      "kind": "construct",
+      "reasons": [
+        "task_match:nas,plex"
+      ]
+    }
+  ],
+  "status": "active",
+  "task_terms": [
+    "backup",
+    "box",
+    "down",
+    "library",
+    "media",
+    "nas",
+    "plex",
+    "restore",
+    "storage"
+  ],
+  "title": "Context: Plex is down: restore the media library from the NAS backup",
+  "world_definition": {
+    "assumptions": [
+      "Inventory export is current as of the last review"
+    ],
+    "boundaries": [
+      "No work or employer systems",
+      "Credentials are referenced by name, never stored"
+    ],
+    "intended_uses": [
+      "Explain what breaks when a host goes down",
+      "Restore a service from backup"
+    ],
+    "open_questions": [
+      "Is the weekly backup schedule still in use?"
+    ],
+    "provenance": {
+      "answered_fields": [
+        "agent_constraints",
+        "assumptions",
+        "boundaries",
+        "intended_uses",
+        "open_questions",
+        "purpose",
+        "scope",
+        "source_expectations",
+        "terminology"
+      ],
+      "method": "deterministic",
+      "proposal_id": "proposal-8257f3a83d9f"
+    },
+    "purpose": "Model my home lab so an agent can help me troubleshoot and administer it",
+    "scope": "Proxmox host, media and home automation services, NAS storage, DNS, and the home network",
+    "source_expectations": [
+      "Inventory exports",
+      "Runbook notes"
+    ],
+    "terminology": [
+      {
+        "aliases": [
+          "storage box"
+        ],
+        "definition": "Network attached storage holding media and backups",
+        "term": "NAS"
+      },
+      {
+        "aliases": [
+          "pve"
+        ],
+        "term": "Proxmox"
+      }
+    ],
+    "updated_at": "2026-01-01T00:00:00Z",
+    "version": "1.0.0"
+  },
+  "world_foundation": null
+}

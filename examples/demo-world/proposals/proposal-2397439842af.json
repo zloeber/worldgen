@@ -1,0 +1,138 @@
+{
+  "approach": "deterministic_candidates",
+  "body": {
+    "acceptance": {
+      "accepted_at": "2026-01-01T00:00:00Z",
+      "note": "Accepted as an organizational interpretation; no entities, relationships, or assertions were created.",
+      "proposal_id": "proposal-2397439842af"
+    },
+    "alternatives": [],
+    "basis": "explicit_relationships",
+    "caveats": [
+      "Derived from one entity's direct explicit relationships; neighbours may belong to other groupings too."
+    ],
+    "description": "5 entities (NAS, Nginx Proxy, Pi-hole, Plex, Proxmox) are directly related through explicit relationships.",
+    "discovery_method": "deterministic",
+    "epistemic_status": {},
+    "excluded_entity_ids": [],
+    "kind": "group",
+    "label": "Plex group",
+    "member_entity_ids": [
+      "e-nas",
+      "e-nginx",
+      "e-pihole",
+      "e-plex",
+      "e-proxmox"
+    ],
+    "members": [
+      {
+        "entity_id": "e-nas",
+        "label": "NAS",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-media"
+        ],
+        "supporting_relationship_ids": [
+          "r-plex-nas"
+        ]
+      },
+      {
+        "entity_id": "e-nginx",
+        "label": "Nginx Proxy",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-proxy"
+        ],
+        "supporting_relationship_ids": [
+          "r-plex-nginx"
+        ]
+      },
+      {
+        "entity_id": "e-pihole",
+        "label": "Pi-hole",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-dns"
+        ],
+        "supporting_relationship_ids": [
+          "r-plex-dns"
+        ]
+      },
+      {
+        "entity_id": "e-plex",
+        "label": "Plex",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-dns",
+          "ev-media",
+          "ev-proxy",
+          "ev-runs"
+        ],
+        "supporting_relationship_ids": [
+          "r-plex-dns",
+          "r-plex-nas",
+          "r-plex-nginx",
+          "r-plex-proxmox"
+        ]
+      },
+      {
+        "entity_id": "e-proxmox",
+        "label": "Proxmox",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-runs"
+        ],
+        "supporting_relationship_ids": [
+          "r-plex-proxmox"
+        ]
+      }
+    ],
+    "overlaps": [],
+    "source_distribution": {
+      "by_source": {
+        "src-inventory": 2,
+        "src-runbook": 2
+      },
+      "total_sources": 2
+    },
+    "support_basis": {
+      "assertions": 0,
+      "co_occurrence": 0,
+      "explicit": 4,
+      "inferred": 0
+    },
+    "support_score": 4.0,
+    "supporting_assertion_ids": [],
+    "supporting_evidence_ids": [
+      "ev-dns",
+      "ev-media",
+      "ev-proxy",
+      "ev-runs"
+    ],
+    "supporting_relationship_ids": [
+      "r-plex-dns",
+      "r-plex-nas",
+      "r-plex-nginx",
+      "r-plex-proxmox"
+    ]
+  },
+  "confidence": 0.67,
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "decision": {
+    "decided_at": "2026-01-01T00:00:00Z",
+    "note": null
+  },
+  "evidence_ids": [
+    "ev-dns",
+    "ev-media",
+    "ev-proxy",
+    "ev-runs"
+  ],
+  "id": "proposal-2397439842af",
+  "kind": "Proposal",
+  "proposal_type": "semantic_construct",
+  "status": "accepted",
+  "title": "Construct: Plex group",
+  "updated_at": "2026-01-01T00:00:00Z"
+}

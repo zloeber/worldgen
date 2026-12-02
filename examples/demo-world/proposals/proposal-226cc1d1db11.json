@@ -1,0 +1,113 @@
+{
+  "approach": "deterministic_candidates",
+  "body": {
+    "alternatives": [],
+    "basis": "explicit_relationships",
+    "caveats": [
+      "Derived from one entity's direct explicit relationships; neighbours may belong to other groupings too."
+    ],
+    "description": "3 entities (TLS Certificate, Nginx Proxy, Plex) are directly related through explicit relationships.",
+    "discovery_method": "deterministic",
+    "epistemic_status": {},
+    "excluded_entity_ids": [],
+    "kind": "group",
+    "label": "Nginx Proxy group",
+    "member_entity_ids": [
+      "e-cert",
+      "e-nginx",
+      "e-plex"
+    ],
+    "members": [
+      {
+        "entity_id": "e-cert",
+        "label": "TLS Certificate",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-proxy"
+        ],
+        "supporting_relationship_ids": [
+          "r-nginx-cert"
+        ]
+      },
+      {
+        "entity_id": "e-nginx",
+        "label": "Nginx Proxy",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-proxy"
+        ],
+        "supporting_relationship_ids": [
+          "r-nginx-cert",
+          "r-plex-nginx"
+        ]
+      },
+      {
+        "entity_id": "e-plex",
+        "label": "Plex",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-proxy"
+        ],
+        "supporting_relationship_ids": [
+          "r-plex-nginx"
+        ]
+      }
+    ],
+    "overlaps": [
+      {
+        "construct_id": "proposal-009999f70cd2",
+        "label": "NAS group",
+        "shared_entity_ids": [
+          "e-plex"
+        ]
+      },
+      {
+        "construct_id": "proposal-0cb7e1f60781",
+        "label": "Proxmox group",
+        "shared_entity_ids": [
+          "e-plex"
+        ]
+      },
+      {
+        "construct_id": "proposal-2397439842af",
+        "label": "Plex group",
+        "shared_entity_ids": [
+          "e-nginx",
+          "e-plex"
+        ]
+      }
+    ],
+    "source_distribution": {
+      "by_source": {
+        "src-runbook": 1
+      },
+      "total_sources": 1
+    },
+    "support_basis": {
+      "assertions": 0,
+      "co_occurrence": 0,
+      "explicit": 2,
+      "inferred": 0
+    },
+    "support_score": 2.0,
+    "supporting_assertion_ids": [],
+    "supporting_evidence_ids": [
+      "ev-proxy"
+    ],
+    "supporting_relationship_ids": [
+      "r-nginx-cert",
+      "r-plex-nginx"
+    ]
+  },
+  "confidence": 0.5,
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "evidence_ids": [
+    "ev-proxy"
+  ],
+  "id": "proposal-226cc1d1db11",
+  "kind": "Proposal",
+  "proposal_type": "semantic_construct",
+  "status": "proposed",
+  "title": "Construct: Nginx Proxy group"
+}

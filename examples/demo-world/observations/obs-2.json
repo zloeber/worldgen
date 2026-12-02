@@ -1,0 +1,11 @@
+{
+  "content": "Plex stores its media library on the NAS share",
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "id": "obs-2",
+  "kind": "Observation",
+  "observed_at": "2026-01-01T00:00:00Z",
+  "source_id": "src-inventory",
+  "source_reference": "inventory.csv:L3",
+  "status": "observed"
+}

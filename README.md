@@ -54,6 +54,17 @@ This scaffold is inspired by Patternmaker concepts and adapted for Worldgen's ex
 
 ## Quickstart
 
+Open the checked-in demo World (synthetic home lab) in the Explorer with no build step:
+
+```bash
+uv sync --extra explorer
+task explore-ui WORLD=examples/demo-world OPEN=1
+```
+
+Regenerate it from the fixture with `task demo:rebuild`. `task demo:check` fails if it drifts.
+
+To build your own World from scratch:
+
 ```bash
 uv sync
 uv run worldgen init ./demo-world --name "Demo World" --description "Synthetic demo"

@@ -1,0 +1,59 @@
+{
+  "applicable_record_kinds": [
+    "World",
+    "Proposal"
+  ],
+  "depends_on": [],
+  "deterministic_operations": [
+    "resolve template by id and version (highest version when omitted)",
+    "hash template content for provenance",
+    "write a proposal with proposed and selected contributions"
+  ],
+  "evidence_and_provenance_requirements": [
+    "record template id, version, source, path, and content hash in the proposal"
+  ],
+  "execution_metadata_requirements": [
+    "execution id",
+    "input snapshot"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [],
+    "requires_human_review": [
+      "the template application and its selected contributions"
+    ]
+  },
+  "id": "apply-template",
+  "implementation_status": "implemented",
+  "inputs": {
+    "optional": [
+      "version",
+      "accepted_contribution_keys"
+    ],
+    "required": [
+      "template_id"
+    ]
+  },
+  "model_assisted_operations": [],
+  "name": "Apply template",
+  "outputs": [
+    "template_application Proposal (status proposed)"
+  ],
+  "prerequisites": [
+    "world package initialized",
+    "template available in bundled or world templates/"
+  ],
+  "purpose": "Propose applying a reusable World template's suggested concepts, relationship types, and characterization questions as a reviewable proposal.",
+  "reproducibility": {
+    "deterministic": true,
+    "notes": "Deterministic for identical template content and inputs."
+  },
+  "side_effects_and_mutations": [
+    "writes a proposal under proposals/",
+    "does not modify world.json; acceptance is a separate human-governed step"
+  ],
+  "validation_requirements": [
+    "template passes template validation",
+    "contribution keys are known suggestion fields"
+  ],
+  "version": "1.0.0"
+}

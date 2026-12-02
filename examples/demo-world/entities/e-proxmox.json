@@ -1,0 +1,16 @@
+{
+  "aliases": [
+    "pve"
+  ],
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "id": "e-proxmox",
+  "kind": "Entity",
+  "label": "Proxmox",
+  "normalized_label": "proxmox",
+  "source_ids": [
+    "src-inventory",
+    "src-runbook"
+  ],
+  "status": "candidate"
+}

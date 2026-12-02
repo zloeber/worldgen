@@ -1,0 +1,12 @@
+{
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "excerpt": "Pi-hole resolves local DNS for Plex and Home Assistant",
+  "id": "ev-dns",
+  "kind": "Evidence",
+  "observation_id": "obs-4",
+  "observed_at": "2026-01-01T00:00:00Z",
+  "source_id": "src-runbook",
+  "source_reference": "obs:obs-4",
+  "status": "recorded"
+}

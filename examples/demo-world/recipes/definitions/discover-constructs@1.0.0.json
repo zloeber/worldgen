@@ -1,0 +1,66 @@
+{
+  "applicable_record_kinds": [
+    "Entity",
+    "Relationship",
+    "Assertion",
+    "Evidence",
+    "Proposal"
+  ],
+  "depends_on": [
+    "ingest-source"
+  ],
+  "deterministic_operations": [
+    "derive candidate groupings from explicit relationships, shared assertions, co-occurrence, and label terms",
+    "drop members that lack supporting evidence",
+    "skip duplicates and supersede constructs whose membership materially changed"
+  ],
+  "evidence_and_provenance_requirements": [
+    "per-member supporting relationship, assertion, and evidence ids",
+    "record discovery method, basis, and model metadata when a model proposed the construct"
+  ],
+  "execution_metadata_requirements": [
+    "execution id",
+    "input snapshot",
+    "model metadata when used"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [],
+    "requires_human_review": [
+      "semantic construct interpretations"
+    ]
+  },
+  "id": "discover-constructs",
+  "implementation_status": "implemented",
+  "inputs": {
+    "optional": [
+      "model",
+      "model_api_base",
+      "max_constructs"
+    ],
+    "required": []
+  },
+  "model_assisted_operations": [
+    "optional LiteLLM proposal of higher-level groupings, schema-validated against existing records"
+  ],
+  "name": "Discover constructs",
+  "outputs": [
+    "semantic_construct Proposals (status proposed)"
+  ],
+  "prerequisites": [
+    "entities, relationships, assertions, and evidence exist from ingestion"
+  ],
+  "purpose": "Propose evidence-backed semantic constructs (capabilities, systems, concerns, processes) that group existing entities, with overlapping memberships and explicit uncertainty.",
+  "reproducibility": {
+    "deterministic": true,
+    "notes": "Deterministic without a model; optional model suggestions are validated and recorded per construct."
+  },
+  "side_effects_and_mutations": [
+    "writes semantic_construct proposals under proposals/",
+    "never creates entities, relationships, or assertions; may mark older construct proposals superseded"
+  ],
+  "validation_requirements": [
+    "every construct cites existing relationship, assertion, or evidence records",
+    "model output naming unknown or unrelated records is rejected"
+  ],
+  "version": "1.0.0"
+}

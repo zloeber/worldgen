@@ -154,3 +154,17 @@ Primary references:
 - `.githooks/pre-push`
 - `.cursor/hooks.json`
 - `.pattern/context/conventions.md`
+
+## 2026-12-02 — Checked-in demo World
+
+- Designed and planned a checked-in World Package at `examples/demo-world/`, built from `tests/home_infra.py` through the same CLI flow as the home-infra e2e test.
+- Added `scripts/build_demo_world.py` (`--dest`, `--check`), `task demo:rebuild`, `task demo:check`, and added `demo:check` to `task prepush`.
+- Pinned `utc_now()` with `WORLDGEN_FIXED_TIME`. Two independent builds were byte-identical.
+- Builder writes `.gitkeep` into empty directories and re-includes `sources/raw/.gitkeep`, because git drops empty directories and `validate_world` requires them.
+
+Primary references:
+- `docs/superpowers/specs/2026-12-02-demo-world-design.md`
+- `docs/superpowers/plans/2026-12-02-demo-world.md`
+- `scripts/build_demo_world.py`
+- `tests/test_demo_world.py`, `tests/test_utils_clock.py`
+- `examples/demo-world/`

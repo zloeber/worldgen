@@ -1,0 +1,60 @@
+{
+  "applicable_record_kinds": [
+    "World"
+  ],
+  "depends_on": [],
+  "deterministic_operations": [
+    "validate required fields",
+    "write structured foundation metadata to world.json"
+  ],
+  "evidence_and_provenance_requirements": [
+    "record execution input snapshot",
+    "record changed files list"
+  ],
+  "execution_metadata_requirements": [
+    "execution id",
+    "timestamps",
+    "lifecycle step statuses",
+    "runtime metadata"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [
+      "foundation metadata written from explicit user input"
+    ],
+    "requires_human_review": []
+  },
+  "id": "seed-foundation",
+  "implementation_status": "implemented",
+  "inputs": {
+    "optional": [
+      "identity_statement"
+    ],
+    "required": [
+      "perspective",
+      "purpose",
+      "boundaries",
+      "principles",
+      "discovery_agenda"
+    ]
+  },
+  "model_assisted_operations": [],
+  "name": "Seed World foundation",
+  "outputs": [
+    "world.foundation metadata updated"
+  ],
+  "prerequisites": [
+    "world.json must exist"
+  ],
+  "purpose": "Establish the World's identity, perspective, purpose, boundaries, principles, and initial discovery agenda.",
+  "reproducibility": {
+    "deterministic": true,
+    "notes": "Given identical world.json baseline and identical inputs, output is deterministic."
+  },
+  "side_effects_and_mutations": [
+    "updates canonical world.json foundation block"
+  ],
+  "validation_requirements": [
+    "all required foundation fields are non-empty strings or non-empty lists"
+  ],
+  "version": "1.0.0"
+}

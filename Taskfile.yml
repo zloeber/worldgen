@@ -78,11 +78,22 @@ tasks:
       - uv run ruff check src/worldgen tests
       - uv run ruff format --check src/worldgen tests
 
+  demo:rebuild:
+    desc: Regenerate examples/demo-world from the home-lab fixture
+    cmds:
+      - uv run python scripts/build_demo_world.py
+
+  demo:check:
+    desc: Fail if examples/demo-world differs from a fresh build
+    cmds:
+      - uv run python scripts/build_demo_world.py --check
+
   prepush:
-    desc: Run lint and tests required before every git push
+    desc: Run lint, tests, and demo drift check required before every git push
     cmds:
       - task: lint
       - task: test
+      - task: demo:check
 
   security:
     desc: Run dependency and source security scans

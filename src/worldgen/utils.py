@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -9,6 +10,13 @@ from typing import Any
 
 
 def utc_now() -> str:
+    """Return the current UTC time as ISO 8601 with a ``Z`` suffix.
+
+    ``WORLDGEN_FIXED_TIME`` pins the value for reproducible builds (used by the demo World builder).
+    """
+    fixed = os.environ.get("WORLDGEN_FIXED_TIME")
+    if fixed:
+        return fixed
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 

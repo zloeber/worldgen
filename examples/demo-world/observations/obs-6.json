@@ -1,0 +1,11 @@
+{
+  "content": "Router connects to the Core Switch; Proxmox connects to the Core Switch",
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "id": "obs-6",
+  "kind": "Observation",
+  "observed_at": "2026-01-01T00:00:00Z",
+  "source_id": "src-inventory",
+  "source_reference": "inventory.csv:L8",
+  "status": "observed"
+}

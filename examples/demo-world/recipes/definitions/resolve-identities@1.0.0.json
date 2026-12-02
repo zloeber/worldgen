@@ -1,0 +1,54 @@
+{
+  "applicable_record_kinds": [
+    "Entity",
+    "Proposal"
+  ],
+  "depends_on": [
+    "ingest-source"
+  ],
+  "deterministic_operations": [
+    "exact and normalized-label matching"
+  ],
+  "evidence_and_provenance_requirements": [
+    "proposal references source ids and evidence ids"
+  ],
+  "execution_metadata_requirements": [
+    "record match features and thresholds used"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [],
+    "requires_human_review": [
+      "all non-exact identity merges"
+    ]
+  },
+  "id": "resolve-identities",
+  "implementation_status": "planned",
+  "inputs": {
+    "optional": [
+      "entity_scope"
+    ],
+    "required": []
+  },
+  "model_assisted_operations": [
+    "alias similarity interpretation"
+  ],
+  "name": "Resolve identities",
+  "outputs": [
+    "identity resolution proposals"
+  ],
+  "prerequisites": [
+    "entity records exist from ingestion"
+  ],
+  "purpose": "Identify references that may point to the same entity without silently merging ambiguous identities.",
+  "reproducibility": {
+    "deterministic": false,
+    "notes": "Heuristic and inference-assisted identity suggestions may vary."
+  },
+  "side_effects_and_mutations": [
+    "proposal generation only by default"
+  ],
+  "validation_requirements": [
+    "no automatic merge without explicit acceptance"
+  ],
+  "version": "1.0.0"
+}

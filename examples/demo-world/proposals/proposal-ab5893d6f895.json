@@ -1,0 +1,116 @@
+{
+  "approach": "deterministic_candidates",
+  "body": {
+    "alternatives": [],
+    "basis": "explicit_relationships",
+    "caveats": [
+      "Derived from one entity's direct explicit relationships; neighbours may belong to other groupings too."
+    ],
+    "description": "4 entities (Proxmox, Router, Core Switch, UPS) are directly related through explicit relationships.",
+    "discovery_method": "deterministic",
+    "epistemic_status": {},
+    "excluded_entity_ids": [],
+    "kind": "group",
+    "label": "Core Switch group",
+    "member_entity_ids": [
+      "e-proxmox",
+      "e-router",
+      "e-switch",
+      "e-ups"
+    ],
+    "members": [
+      {
+        "entity_id": "e-proxmox",
+        "label": "Proxmox",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-net"
+        ],
+        "supporting_relationship_ids": [
+          "r-proxmox-switch"
+        ]
+      },
+      {
+        "entity_id": "e-router",
+        "label": "Router",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-net"
+        ],
+        "supporting_relationship_ids": [
+          "r-router-switch"
+        ]
+      },
+      {
+        "entity_id": "e-switch",
+        "label": "Core Switch",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-net",
+          "ev-ups"
+        ],
+        "supporting_relationship_ids": [
+          "r-proxmox-switch",
+          "r-router-switch",
+          "r-ups-switch"
+        ]
+      },
+      {
+        "entity_id": "e-ups",
+        "label": "UPS",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-ups"
+        ],
+        "supporting_relationship_ids": [
+          "r-ups-switch"
+        ]
+      }
+    ],
+    "overlaps": [
+      {
+        "construct_id": "proposal-2397439842af",
+        "label": "Plex group",
+        "shared_entity_ids": [
+          "e-proxmox"
+        ]
+      }
+    ],
+    "source_distribution": {
+      "by_source": {
+        "src-inventory": 1,
+        "src-runbook": 1
+      },
+      "total_sources": 2
+    },
+    "support_basis": {
+      "assertions": 0,
+      "co_occurrence": 0,
+      "explicit": 3,
+      "inferred": 0
+    },
+    "support_score": 3.0,
+    "supporting_assertion_ids": [],
+    "supporting_evidence_ids": [
+      "ev-net",
+      "ev-ups"
+    ],
+    "supporting_relationship_ids": [
+      "r-proxmox-switch",
+      "r-router-switch",
+      "r-ups-switch"
+    ]
+  },
+  "confidence": 0.6,
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "evidence_ids": [
+    "ev-net",
+    "ev-ups"
+  ],
+  "id": "proposal-ab5893d6f895",
+  "kind": "Proposal",
+  "proposal_type": "semantic_construct",
+  "status": "proposed",
+  "title": "Construct: Core Switch group"
+}

@@ -1,0 +1,77 @@
+{
+  "applicable_record_kinds": [
+    "Source",
+    "Observation",
+    "Evidence",
+    "Entity",
+    "Relationship",
+    "Assertion"
+  ],
+  "depends_on": [
+    "seed-foundation"
+  ],
+  "deterministic_operations": [
+    "content hashing",
+    "idempotency check by source hash",
+    "stable id generation"
+  ],
+  "evidence_and_provenance_requirements": [
+    "preserve source manifest and raw source snapshot",
+    "record ingest-log event"
+  ],
+  "execution_metadata_requirements": [
+    "input snapshot",
+    "output counts",
+    "changed files",
+    "runtime metadata"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [
+      "source registration and raw preservation"
+    ],
+    "requires_human_review": [
+      "candidate/conflicting assertions"
+    ]
+  },
+  "id": "ingest-source",
+  "implementation_status": "implemented",
+  "inputs": {
+    "optional": [
+      "model",
+      "model_api_base"
+    ],
+    "required": [
+      "source_type",
+      "source_name",
+      "source_path",
+      "origin"
+    ]
+  },
+  "model_assisted_operations": [
+    "optional LiteLLM interpretation of ingested observations into candidate assertions"
+  ],
+  "name": "Ingest source",
+  "outputs": [
+    "Source record",
+    "Observation records",
+    "Evidence records",
+    "candidate Entity/Relationship/Assertion records"
+  ],
+  "prerequisites": [
+    "world package initialized",
+    "source path exists"
+  ],
+  "purpose": "Register and ingest an external source into the World while preserving provenance.",
+  "reproducibility": {
+    "deterministic": true,
+    "notes": "Parsing, hashing, and heuristic extraction are deterministic for identical source content. Optional LiteLLM interpretation is candidate-only, recorded with model metadata, and skipped once completed for that model."
+  },
+  "side_effects_and_mutations": [
+    "writes canonical Source/Observation/Evidence/Entity/Relationship/Assertion records",
+    "does not auto-promote candidate/conflicting records to accepted"
+  ],
+  "validation_requirements": [
+    "resulting records pass world contract validation"
+  ],
+  "version": "1.0.0"
+}

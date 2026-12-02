@@ -1,0 +1,11 @@
+{
+  "content_hash": "fixture-src-inventory",
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "display_name": "Home lab inventory",
+  "id": "src-inventory",
+  "kind": "Source",
+  "origin": "fixture://home-infra/inventory",
+  "source_type": "inventory_export",
+  "status": "ingested"
+}

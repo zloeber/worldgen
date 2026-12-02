@@ -1,0 +1,54 @@
+{
+  "applicable_record_kinds": [
+    "World",
+    "Proposal"
+  ],
+  "depends_on": [
+    "seed-foundation"
+  ],
+  "deterministic_operations": [
+    "check required foundation fields exist"
+  ],
+  "evidence_and_provenance_requirements": [
+    "cite foundation fields and prior foundation revisions"
+  ],
+  "execution_metadata_requirements": [
+    "record inference configuration when used"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [],
+    "requires_human_review": [
+      "all interpretive findings"
+    ]
+  },
+  "id": "evaluate-foundation",
+  "implementation_status": "planned",
+  "inputs": {
+    "optional": [
+      "criteria"
+    ],
+    "required": []
+  },
+  "model_assisted_operations": [
+    "identify ambiguities and contradictions in narrative foundation text"
+  ],
+  "name": "Evaluate World foundation",
+  "outputs": [
+    "proposal(s) for foundation improvements"
+  ],
+  "prerequisites": [
+    "seed-foundation should have been executed at least once"
+  ],
+  "purpose": "Identify gaps, ambiguities, contradictions, and drift in the World's foundation.",
+  "reproducibility": {
+    "deterministic": false,
+    "notes": "Interpretive findings may vary; prompt and model metadata must be recorded."
+  },
+  "side_effects_and_mutations": [
+    "proposal generation only by default"
+  ],
+  "validation_requirements": [
+    "all findings reference specific foundation fields"
+  ],
+  "version": "1.0.0"
+}

@@ -1,0 +1,16 @@
+{
+  "aliases": [
+    "HA"
+  ],
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "id": "e-homeassistant",
+  "kind": "Entity",
+  "label": "Home Assistant",
+  "normalized_label": "home assistant",
+  "source_ids": [
+    "src-inventory",
+    "src-runbook"
+  ],
+  "status": "candidate"
+}

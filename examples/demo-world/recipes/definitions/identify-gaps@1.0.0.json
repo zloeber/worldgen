@@ -1,0 +1,56 @@
+{
+  "applicable_record_kinds": [
+    "Assertion",
+    "Evidence",
+    "Proposal"
+  ],
+  "depends_on": [
+    "ingest-source",
+    "reconcile-claims"
+  ],
+  "deterministic_operations": [
+    "find assertions with limited supporting evidence"
+  ],
+  "evidence_and_provenance_requirements": [
+    "gaps must cite impacted entities/assertions"
+  ],
+  "execution_metadata_requirements": [
+    "record scoring and ranking method"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [],
+    "requires_human_review": [
+      "priority/scoring of exploration opportunities"
+    ]
+  },
+  "id": "identify-gaps",
+  "implementation_status": "planned",
+  "inputs": {
+    "optional": [
+      "scope"
+    ],
+    "required": []
+  },
+  "model_assisted_operations": [
+    "suggest high-value exploration questions"
+  ],
+  "name": "Identify gaps",
+  "outputs": [
+    "gap proposals and discovery opportunities"
+  ],
+  "prerequisites": [
+    "baseline assertions and evidence exist"
+  ],
+  "purpose": "Identify missing information, unanswered questions, weakly supported assertions, and valuable exploration areas.",
+  "reproducibility": {
+    "deterministic": false,
+    "notes": "Discovery prioritization may vary when inference is used."
+  },
+  "side_effects_and_mutations": [
+    "proposal generation only by default"
+  ],
+  "validation_requirements": [
+    "every identified gap references supporting records"
+  ],
+  "version": "1.0.0"
+}

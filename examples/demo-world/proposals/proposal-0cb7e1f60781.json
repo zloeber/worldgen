@@ -1,0 +1,131 @@
+{
+  "approach": "deterministic_candidates",
+  "body": {
+    "alternatives": [],
+    "basis": "explicit_relationships",
+    "caveats": [
+      "Derived from one entity's direct explicit relationships; neighbours may belong to other groupings too."
+    ],
+    "description": "4 entities (Home Assistant, Plex, Proxmox, Core Switch) are directly related through explicit relationships.",
+    "discovery_method": "deterministic",
+    "epistemic_status": {},
+    "excluded_entity_ids": [],
+    "kind": "group",
+    "label": "Proxmox group",
+    "member_entity_ids": [
+      "e-homeassistant",
+      "e-plex",
+      "e-proxmox",
+      "e-switch"
+    ],
+    "members": [
+      {
+        "entity_id": "e-homeassistant",
+        "label": "Home Assistant",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-runs"
+        ],
+        "supporting_relationship_ids": [
+          "r-ha-proxmox"
+        ]
+      },
+      {
+        "entity_id": "e-plex",
+        "label": "Plex",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-runs"
+        ],
+        "supporting_relationship_ids": [
+          "r-plex-proxmox"
+        ]
+      },
+      {
+        "entity_id": "e-proxmox",
+        "label": "Proxmox",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-net",
+          "ev-runs"
+        ],
+        "supporting_relationship_ids": [
+          "r-ha-proxmox",
+          "r-plex-proxmox",
+          "r-proxmox-switch"
+        ]
+      },
+      {
+        "entity_id": "e-switch",
+        "label": "Core Switch",
+        "supporting_assertion_ids": [],
+        "supporting_evidence_ids": [
+          "ev-net"
+        ],
+        "supporting_relationship_ids": [
+          "r-proxmox-switch"
+        ]
+      }
+    ],
+    "overlaps": [
+      {
+        "construct_id": "proposal-009999f70cd2",
+        "label": "NAS group",
+        "shared_entity_ids": [
+          "e-plex"
+        ]
+      },
+      {
+        "construct_id": "proposal-2397439842af",
+        "label": "Plex group",
+        "shared_entity_ids": [
+          "e-plex",
+          "e-proxmox"
+        ]
+      },
+      {
+        "construct_id": "proposal-ab5893d6f895",
+        "label": "Core Switch group",
+        "shared_entity_ids": [
+          "e-proxmox",
+          "e-switch"
+        ]
+      }
+    ],
+    "source_distribution": {
+      "by_source": {
+        "src-inventory": 2
+      },
+      "total_sources": 1
+    },
+    "support_basis": {
+      "assertions": 0,
+      "co_occurrence": 0,
+      "explicit": 3,
+      "inferred": 0
+    },
+    "support_score": 3.0,
+    "supporting_assertion_ids": [],
+    "supporting_evidence_ids": [
+      "ev-net",
+      "ev-runs"
+    ],
+    "supporting_relationship_ids": [
+      "r-ha-proxmox",
+      "r-plex-proxmox",
+      "r-proxmox-switch"
+    ]
+  },
+  "confidence": 0.6,
+  "contract_version": "1.0.0",
+  "created_at": "2026-01-01T00:00:00Z",
+  "evidence_ids": [
+    "ev-net",
+    "ev-runs"
+  ],
+  "id": "proposal-0cb7e1f60781",
+  "kind": "Proposal",
+  "proposal_type": "semantic_construct",
+  "status": "proposed",
+  "title": "Construct: Proxmox group"
+}

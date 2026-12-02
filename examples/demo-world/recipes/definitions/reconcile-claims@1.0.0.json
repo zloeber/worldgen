@@ -1,0 +1,55 @@
+{
+  "applicable_record_kinds": [
+    "Assertion",
+    "Proposal"
+  ],
+  "depends_on": [
+    "ingest-source",
+    "resolve-identities"
+  ],
+  "deterministic_operations": [
+    "exact predicate/object comparison per subject"
+  ],
+  "evidence_and_provenance_requirements": [
+    "all reconciliations include evidence refs"
+  ],
+  "execution_metadata_requirements": [
+    "record comparison strategy and model metadata when used"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [],
+    "requires_human_review": [
+      "interpretive claim compatibility decisions"
+    ]
+  },
+  "id": "reconcile-claims",
+  "implementation_status": "planned",
+  "inputs": {
+    "optional": [
+      "subject_scope"
+    ],
+    "required": []
+  },
+  "model_assisted_operations": [
+    "semantic claim compatibility analysis"
+  ],
+  "name": "Reconcile claims",
+  "outputs": [
+    "conflict/supersession proposals"
+  ],
+  "prerequisites": [
+    "assertions exist from ingestion"
+  ],
+  "purpose": "Identify compatible and conflicting claims, changes over time, and unresolved interpretations.",
+  "reproducibility": {
+    "deterministic": false,
+    "notes": "Semantic compatibility decisions can vary by model run."
+  },
+  "side_effects_and_mutations": [
+    "proposal generation; optional status updates"
+  ],
+  "validation_requirements": [
+    "conflicts are linked to counterpart assertion ids"
+  ],
+  "version": "1.0.0"
+}

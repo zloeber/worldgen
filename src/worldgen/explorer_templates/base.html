@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Worldgen Explorer{% endblock %}</title>
-  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/theme.js?v={{ asset_version }}"></script>
+  <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -16,6 +17,7 @@
       {% endfor %}
     </nav>
     <span class="world-path" title="{{ world_path }}">{{ world_path }}</span>
+    <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" title="Switch between light and dark mode">Dark mode</button>
   </header>
   <main>
     {% block content %}{% endblock %}

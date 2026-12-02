@@ -52,6 +52,15 @@ Cross-site posts are rejected, form bodies are size-bounded, and ids are validat
 - Conflicting assertions are shown, not resolved.
 - Accepting a proposal is an explicit human action recorded with the decision note.
 
+## Light and dark mode
+
+The Explorer follows your operating-system theme by default. The header button switches between light and dark and remembers the choice in the browser (`localStorage`, per origin). No setting is written to the World.
+
+- Palettes are CSS variables at the top of `explorer_static/app.css`; the dark palette must define every variable the light one does (a test enforces this).
+- `explorer_static/theme.js` loads in `<head>` so the first paint uses the right theme.
+- Stylesheet and script URLs carry a content hash (`?v=...`) so a browser holding an old stylesheet cannot pair it with the new script.
+- Without JavaScript the Explorer stays light.
+
 ## Code and tests
 
 - `src/worldgen/explorer_query.py`: read-only query facade.

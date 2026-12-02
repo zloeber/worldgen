@@ -141,3 +141,16 @@ Primary references:
 - `src/worldgen/cli.py`
 - `tests/test_infra_adapters.py`
 - `tests/fixtures/ansible_facts/`
+
+## 2026-12-01 — Pre-push lint and test gate
+
+- Fixed ruff format drift in adapters and infra adapter tests.
+- Added `task prepush` (lint + tests) and wired `task setup` to set `core.hooksPath=.githooks`.
+- Added `.githooks/pre-push` and Cursor `.cursor/hooks.json` so pushes always require local lint + tests.
+- Documented the requirement in `.pattern/context/conventions.md` and `worldgen-development`.
+
+Primary references:
+- `Taskfile.yml`
+- `.githooks/pre-push`
+- `.cursor/hooks.json`
+- `.pattern/context/conventions.md`

@@ -23,8 +23,9 @@ All substantive Worldgen development lands through a **feature branch and pull r
 1. Start from an up-to-date `main`.
 2. Create a focused branch (for example `feat/…`, `fix/…`, `docs/…`).
 3. Implement, test, and update continuity/docs as needed on that branch.
-4. Push the branch and open a PR targeting `main`.
-5. Merge only via the PR (after checks/review as applicable).
+4. Run `task prepush` (lint + tests) before every push; `task setup` installs the git pre-push hook.
+5. Push the branch and open a PR targeting `main`.
+6. Merge only via the PR (after checks/review as applicable).
 
 Trivial exception: the human may explicitly ask for a docs-only or meta commit on `main`; otherwise prefer a PR. See `.pattern/context/conventions.md` and `.agents/skills/worldgen-development/SKILL.md`.
 

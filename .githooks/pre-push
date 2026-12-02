@@ -1,0 +1,37 @@
+#!/bin/sh
+# Reject pushes unless local lint and tests pass.
+# Bypass only when intentional: WORLDGEN_SKIP_PRE_PUSH=1 git push
+set -eu
+
+if [ "${WORLDGEN_SKIP_PRE_PUSH:-}" = "1" ]; then
+  echo "worldgen pre-push: skipped (WORLDGEN_SKIP_PRE_PUSH=1)" >&2
+  exit 0
+fi
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+run_lint_and_test() {
+  if command -v task >/dev/null 2>&1; then
+    task lint
+    task test
+    return 0
+  fi
+  if command -v mise >/dev/null 2>&1; then
+    mise x -- task lint
+    mise x -- task test
+    return 0
+  fi
+  if command -v uv >/dev/null 2>&1; then
+    uv run ruff check src/worldgen tests
+    uv run ruff format --check src/worldgen tests
+    uv run pytest
+    return 0
+  fi
+  echo "worldgen pre-push: need task, mise, or uv on PATH" >&2
+  exit 1
+}
+
+echo "worldgen pre-push: running lint + tests" >&2
+run_lint_and_test
+echo "worldgen pre-push: ok" >&2

@@ -402,7 +402,9 @@ def _ansible_host_and_tier(source_path: Path, file_path: Path) -> tuple[str, str
 
 def extract_ansible_facts_observations(source_path: Path) -> list[ExtractedObservation]:
     observations: list[ExtractedObservation] = []
-    files = [source_path] if source_path.is_file() else sorted(path for path in source_path.rglob("*") if path.is_file())
+    files = (
+        [source_path] if source_path.is_file() else sorted(path for path in source_path.rglob("*") if path.is_file())
+    )
     for path in files:
         host, tier = _ansible_host_and_tier(source_path, path) if source_path.is_dir() else (source_path.stem, "setup")
         payload = _ansible_json_payload(path)

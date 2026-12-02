@@ -18,6 +18,7 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 
 ## Recently completed work
 
+- Enforced local lint + tests before every push via `.githooks/pre-push`, `task prepush`, `task setup` (`core.hooksPath`), and Cursor `.cursor/hooks.json` push gate.
 - Added repository-native development scaffold: root `AGENTS.md`, `.pattern` router/context/patterns/continuity, and `worldgen-development` skill.
 - Added ADR 0002 documenting development-context governance and recipe-system boundary decision.
 - Delivered World Explorer MVP on `feat/world-explorer-ui`: `worldgen explore-ui`, read-only query facade, bounded graph, constructs/sources, proposal accept/reject, Context compile, and read-only recipes page. See `docs/world-explorer.md`.

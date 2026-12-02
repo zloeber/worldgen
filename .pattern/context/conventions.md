@@ -36,3 +36,10 @@
 - Prefer conventional commit subjects (`feat:`, `fix:`, `docs:`, …) so semantic-release tagging keeps working.
 - Keep PRs focused; split unrelated work into separate branches/PRs when practical.
 - Only commit on `main` when the human explicitly requests that exception (for example a one-line meta note); default remains branch + PR.
+
+## Pre-push verification (required)
+
+- **Always run local lint and tests before every push.** Prefer `task prepush` (or `task lint` then `task test`).
+- After `task setup`, git uses `core.hooksPath=.githooks` so `.githooks/pre-push` blocks pushes when lint or tests fail.
+- Cursor agents are also gated by `.cursor/hooks.json` (`beforeShellExecution` on `git push`).
+- Do not use `git push --no-verify` for routine work. Emergency-only bypass: `WORLDGEN_SKIP_PRE_PUSH=1 git push`.

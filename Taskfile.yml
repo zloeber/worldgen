@@ -9,12 +9,15 @@ tasks:
       - task --list
 
   setup:
-    desc: Install the pinned project toolchain via mise
+    desc: Install the pinned project toolchain via mise and enable git pre-push checks
     cmds:
       - mise install
       - mise x -- python --version
       - mise x -- uv --version
       - mise x -- task --version
+      - git config core.hooksPath .githooks
+      - test -x .githooks/pre-push || chmod +x .githooks/pre-push
+      - echo "git core.hooksPath=.githooks (pre-push runs lint + tests)"
 
   check:
     desc: Validate core project files and config load
@@ -45,6 +48,20 @@ tasks:
     cmds:
       - uv sync
 
+  explore-ui:
+    desc: Launch the World Explorer web UI (WORLD=path; optional HOST/PORT; OPEN=1 to open browser)
+    requires:
+      vars: [WORLD]
+    vars:
+      HOST: '{{.HOST | default "127.0.0.1"}}'
+      PORT: '{{.PORT | default "8765"}}'
+    cmds:
+      - >-
+        uv run worldgen explore-ui {{.WORLD}}
+        --host {{.HOST}}
+        --port {{.PORT}}
+        {{if .OPEN}}--open{{else}}--no-open{{end}}
+
   build:
     desc: Build the sdist and wheel with uv
     cmds:
@@ -61,6 +78,12 @@ tasks:
       - uv run ruff check src/worldgen tests
       - uv run ruff format --check src/worldgen tests
 
+  prepush:
+    desc: Run lint and tests required before every git push
+    cmds:
+      - task: lint
+      - task: test
+
   security:
     desc: Run dependency and source security scans
     cmds:
@@ -70,7 +93,6 @@ tasks:
   ci:
     desc: Run the same checks as the GitHub Actions test workflow
     cmds:
-      - task: test
-      - task: lint
+      - task: prepush
       - task: security
       - task: build

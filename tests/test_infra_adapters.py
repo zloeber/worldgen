@@ -89,7 +89,9 @@ def test_ingest_ansible_kubernetes_and_argocd_sources_are_idempotent(tmp_path: P
     assert kube is not None
     assert argo is not None
 
-    entities = [json.loads(path.read_text(encoding="utf-8"))["label"] for path in (world_path / "entities").glob("*.json")]
+    entities = [
+        json.loads(path.read_text(encoding="utf-8"))["label"] for path in (world_path / "entities").glob("*.json")
+    ]
     assert "linbox5" in entities
     assert "data-pvc" in entities
     assert "my-app" in entities

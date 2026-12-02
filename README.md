@@ -19,6 +19,8 @@ Milestone 1 now includes a functioning local-first prototype that can initialize
 
 ## Development orientation
 
+Local checks before push: `task setup` (once) then `task prepush` (lint + tests). Git and Cursor hooks enforce this.
+
 Worldgen now includes a lightweight repository-native development scaffold:
 
 - Root entrypoint: `AGENTS.md`

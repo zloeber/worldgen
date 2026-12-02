@@ -60,6 +60,7 @@ Key docs: `docs/characterization-and-context.md`, `docs/world-development-recipe
 5. **Apply and verify**
    - Implement focused changes.
    - Run full test suite (`uv run pytest` or `.venv/bin/python -m pytest`) unless the work is docs-only.
+   - Before every push: run `task prepush` (lint + tests). Git `.githooks/pre-push` and Cursor push gates enforce this after `task setup`.
    - Avoid silent behavior shifts; update tests when behavior intentionally changes.
    - Preserve: local-first filesystem truth, proposal-before-accept, no silent promotion of inference, additive contracts where possible.
 
@@ -69,7 +70,7 @@ Key docs: `docs/characterization-and-context.md`, `docs/world-development-recipe
    - Update context/pattern files only when supported by current repository evidence.
 
 7. **Ship via PR**
-   - Push the branch and create a pull request to `main`.
+   - Ensure `task prepush` passes, then push the branch and create a pull request to `main`.
    - Summarize implemented changes, decisions made, unresolved questions, and follow-up work in the PR body / session report.
 
 ## Guardrails

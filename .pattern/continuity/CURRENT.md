@@ -2,7 +2,7 @@
 
 ## Current milestone and objective
 
-Milestone 1 implementation baseline is active. The Context Registry slice (ADR 0006) is implemented on `feat/context-registry`: durable prepared-context manifests, three-way fingerprinting, a metadata-only KV backend, and `worldgen registry`. It is not merged. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity.
+Milestone 1 implementation baseline is active. The Context Registry slice (ADR 0006) is merged. The next registry session is specified in `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`: return the rendered prompt from restore, keep previous versions when a context changes, and make inspect read-only. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity.
 
 ## Current implementation state
 
@@ -56,7 +56,7 @@ Milestone 1 implementation baseline is active. The Context Registry slice (ADR 0
 
 ## Immediate next steps
 
-1. Merge the Context Registry slice (`feat/context-registry`) after review.
+1. Implement `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md` (render on restore, version snapshots, read-only inspect).
 2. Add a `prepare-context` recipe that calls the registry service and writes a normal recipe execution record.
 3. Implement one real `KVCacheBackend` only where the engine exposes a probeable cache; keep metadata-only as the default.
 4. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.

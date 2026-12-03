@@ -2,7 +2,7 @@
 
 ## Current milestone and objective
 
-Milestone 1 implementation baseline is active. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity.
+Milestone 1 implementation baseline is active. The Context Registry slice (ADR 0006) is implemented on `feat/context-registry`: durable prepared-context manifests, three-way fingerprinting, a metadata-only KV backend, and `worldgen registry`. It is not merged. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity.
 
 ## Current implementation state
 
@@ -15,6 +15,7 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 - SecretZero skills are installed under `.agents/skills` and `.cursor/skills`. `Secretfile.yml` declares `pat_token` for the `zloeber/worldgen` Actions secret `PAT_TOKEN`. That secret is seeded with a fine-grained PAT owned by `zloeber`.
 - ChatGPT ingestion accepts a directory, conversation JSON, split conversation files, or a zip export and validates afterwards.
 - Optional LiteLLM interpretation can target an Ollama server. It is off unless a model is configured.
+- Context Registry manifests live in `context_registry/` and are not canonical records. `worldgen registry` prepares, inspects, restores, branches, invalidates, and retires them. The shipped KV backend is metadata-only, so a prepared context is never reported as cached. See `docs/context-registry.md` and ADR 0006.
 
 ## Recently completed work
 
@@ -34,12 +35,14 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 - ADR 0003: Click CLI, uv packaging, real ChatGPT export layouts, and optional LiteLLM interpretation. Default ingest stays deterministic.
 - ADR 0004: CI checks and git-tag semantic versions driven by commit-subject prefixes.
 - ADR 0005: Additive contracts for `world_characterization`, `template_application`, and `semantic_construct` proposals, the `definition` block, and Context fields. `contract_version` stays `1.0.0`.
+- ADR 0006: Context Registry metadata is separate from compiled Contexts. Cache status comes only from a backend. No Chronos dependency and no live inference-engine client in the first slice.
 
 ## Known limitations
 
 - Multi-file recipe mutations are not yet transactional.
 - Identity resolution remains heuristic and conservative.
 - Planned model-assisted recipes other than optional ingest interpretation, characterization wording, and construct discovery are not implemented. Context compilation is deterministic only.
+- The Context Registry has no recipe, no Explorer page, and no live KV backend. Scope labels are not an access-control policy. Surveyed engines are documentation (`probed: false`).
 - Conflicting assertions are surfaced in Contexts but not resolved (`reconcile-claims` is planned).
 - Task matching is lexical plus graph proximity; there is no semantic search.
 - Explorer is local-only with no authentication; it defaults to `127.0.0.1`. Binding a public interface exposes accept/reject and compile actions.
@@ -49,13 +52,15 @@ Milestone 1 implementation baseline is active. Current objective is to evolve im
 
 - How to stage/commit multi-file recipe writes safely while staying filesystem-native?
 - Which reconciliation recipe (`reconcile-claims` vs. identity improvements) should be prioritized next?
+- Which real KV backend should be wired first, given that every surveyed engine still requires an exact token prefix and most cannot return a durable cache handle?
 
 ## Immediate next steps
 
-1. Merge World Explorer PR (`feat/world-explorer-ui`); consider Explorer follow-ups only if needed.
-2. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
-3. Add staged-write strategy for recipe mutation safety.
-4. Expand decision/pattern coverage only as new implementation evidence appears.
+1. Merge the Context Registry slice (`feat/context-registry`) after review.
+2. Add a `prepare-context` recipe that calls the registry service and writes a normal recipe execution record.
+3. Implement one real `KVCacheBackend` only where the engine exposes a probeable cache; keep metadata-only as the default.
+4. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
+5. Add staged-write strategy for recipe mutation safety.
 
 Development delivery convention: substantive work always goes through a feature branch + PR to `main` (`AGENTS.md`, `.pattern/context/conventions.md`).
 
@@ -66,6 +71,7 @@ Development delivery convention: substantive work always goes through a feature 
 - ADRs: `docs/development/`
 - Recipes: `docs/world-development-recipes.md`
 - Characterization, constructs, context: `docs/characterization-and-context.md`
+- Context Registry: `docs/context-registry.md`, ADR 0006
 - Explorer UI: `docs/world-explorer.md`
 - Fixture: `tests/home_infra.py`, `tests/fixtures/home_infra_world/`
 - Charter: `docs/charter.md`

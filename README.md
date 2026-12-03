@@ -105,6 +105,8 @@ uv run worldgen context show ./demo-world <context-id> --format markdown
 
 The matching recipes are `characterize-world`, `apply-template`, `discover-constructs`, and `compile-context`. The offline home-infrastructure fixture and end-to-end test are `tests/home_infra.py` and `tests/test_home_infra_e2e.py`.
 
+`worldgen registry` is a separate index of prepared model contexts (`context_registry/<id>.json`). It references compiled Contexts and other World records, fingerprints them, and records whether an inference backend currently has a reusable KV cache. The default backend stores no cache. See `docs/context-registry.md`.
+
 A ChatGPT data export can be a directory, a `conversations.json` file, split `conversations-*.json` files, or the original `.zip`. Text is kept from message parts, code, and user context. Image-only parts are skipped. Unix timestamps are stored as UTC date-times.
 
 ## Packaging

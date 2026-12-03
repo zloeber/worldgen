@@ -3,6 +3,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+from .contracts import is_context_registry_path
 from .utils import read_json
 
 SCHEMA = """
@@ -67,6 +68,8 @@ def rebuild_index(world_path: Path) -> Path:
             if rel.parts[:2] == ("indexes", "sqlite"):
                 continue
             if rel.parts[:2] == ("sources", "raw"):
+                continue
+            if is_context_registry_path(rel):
                 continue
             record = read_json(file)
             if not isinstance(record, dict) or "id" not in record or "kind" not in record:

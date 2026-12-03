@@ -14,6 +14,7 @@
 - `src/worldgen/templates.py` + `src/worldgen/bundled_templates/`: bundled/local template resolution (local overrides bundled), hashed `template_application` proposals.
 - `src/worldgen/constructs.py`: deterministic and optional model-assisted `semantic_construct` proposals; incremental and idempotent.
 - `src/worldgen/context.py`: deterministic `Context` compilation to `contexts/<id>.json` and `.md` from filesystem records.
+- `src/worldgen/context_registry.py` + `kv_cache.py`: non-canonical prepared-context manifests in `context_registry/`, three-way fingerprinting, and a metadata-only KV backend. CLI group `worldgen registry`. Excluded from contract validation, the index, JSON-LD, and Explorer record scans. See `docs/context-registry.md` and ADR 0006.
 - `src/worldgen/review.py`: typed accept/reject; per-proposal-type acceptance handlers registered by the services above.
 - `src/worldgen/cli.py`: Click CLI for init/ingest/validate/index/propose/explore, review show/accept/reject, characterize/definition, template, constructs, context, and recipe commands, plus `explore-ui PATH [--host 127.0.0.1] [--port 8765] [--open/--no-open]` which serves the Explorer via uvicorn (lazy import; clear error when the `explorer` extra is missing). Ingest, characterize, and constructs accept an optional LiteLLM model and API base.
 - `src/worldgen/explorer_query.py`: read-only Explorer query facade (overview, search, get_record, bounded neighborhood, list_* helpers, recipe history, and a non-seeding `list_recipe_catalog`). Optional deps via `worldgen[explorer]`.

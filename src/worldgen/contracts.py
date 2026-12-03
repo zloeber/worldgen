@@ -106,6 +106,11 @@ def _schema_errors(record: dict[str, Any], path: Path) -> list[ValidationError]:
     return errors
 
 
+def is_context_registry_path(rel: Path) -> bool:
+    """Registry manifests are operational metadata, not canonical World records."""
+    return bool(rel.parts) and rel.parts[0] == "context_registry"
+
+
 def validate_record(record: dict[str, Any], path: Path) -> list[ValidationError]:
     errors: list[ValidationError] = []
     kind = record.get("kind")
@@ -226,6 +231,8 @@ def validate_world(world_path: Path) -> list[ValidationError]:
         if rel.parts[:2] == ("recipes", "definitions"):
             continue
         if rel.parts[:2] == ("recipes", "executions"):
+            continue
+        if is_context_registry_path(rel):
             continue
         try:
             record = read_json(json_file)

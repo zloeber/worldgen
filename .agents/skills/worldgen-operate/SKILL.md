@@ -22,12 +22,14 @@ Help a human (or their coding agent) build and use a **local World Package** wit
 4. **Obey `agent_constraints`** in the World definition and in compiled Context Markdown.
 5. **No cloud or vector DB required.** Optional models (Ollama via LiteLLM) only when the user configures them.
 6. Prefer **deterministic** paths unless the user asks for `--model`.
+7. **`worldgen registry` is not `worldgen context`.** Registry manifests are preparation metadata. A missing KV cache is normal. Never copy a hypothetical branch scenario into entities or assertions.
 
 ## Orientation
 
 Read only what you need:
 
 - User guide: `docs/characterization-and-context.md`
+- Context Registry: `docs/context-registry.md`
 - Copy-paste prompts: `docs/examples/agent-prompts.md`
 - Recipes: `docs/world-development-recipes.md`
 - Quickstart: `README.md`

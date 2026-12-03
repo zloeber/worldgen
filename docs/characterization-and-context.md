@@ -104,6 +104,8 @@ A semantic construct is a reviewable grouping over existing entities: a capabili
 - **Incremental:** rerunning skips duplicates and rejected constructs, and a construct whose membership changed materially supersedes the earlier *proposed* one immediately. An earlier *accepted* construct stays accepted: the replacement records `supersedes` / `supersedes_accepted`, and the old construct becomes `superseded` only when the replacement is accepted.
 - `discover-domains` (`worldgen propose`) is unchanged and independent.
 
+Compiled Contexts and the Context Registry are different. `context compile` writes the task view described below. `worldgen registry` stores preparation metadata and cache status for that view or for other World inputs, and it does not replace this document. See `docs/context-registry.md`.
+
 ## 5. Context compilation and how an agent consumes it
 
 `compile-context` assembles a bounded, purpose-driven view from existing records. It reads the filesystem only (no index, no vector database, no model) and does not modify canonical records.

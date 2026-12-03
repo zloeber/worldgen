@@ -17,6 +17,9 @@
 - `docs/development/adr-0005-characterization-constructs-and-context-contracts.md`  
   Additive contracts: `world_characterization`, `template_application`, and `semantic_construct` proposal types, an optional `world.json` `definition` block, typed acceptance handlers, and deterministic Context compilation.
 
+- `docs/development/adr-0006-context-registry.md`  
+  Context Registry manifests are operational metadata under `context_registry/`, not canonical `Context` records. KV cache status comes only from a backend. The default backend is metadata-only.
+
 ## Decision status notes
 
 - **Established implementation:** what is in `src/worldgen/` + tests.

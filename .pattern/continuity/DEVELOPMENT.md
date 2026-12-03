@@ -181,3 +181,17 @@ Primary references:
 - `src/worldgen/explorer_templates/base.html`, `explorer_app.py` (`_asset_version`)
 - `tests/test_explorer_theme.py`
 - `docs/world-explorer.md`
+
+## 2026-12-02 — Context Registry slice (metadata, not a KV store)
+
+- Added non-canonical prepared-context manifests under `context_registry/`, separate from compiled `contexts/`. `contract_version` stays `1.0.0`. Manifests are excluded from validation, the SQLite index, JSON-LD, and Explorer record scans.
+- Fingerprints split semantic identity, rendered prompt identity, and cache-compatibility identity. Cache status is written only from a backend report. The shipped backend is metadata-only and cannot report a hit.
+- `worldgen registry` lists, shows, creates, prepares, inspects, restores, branches, invalidates, retires, and reports cache status. Hypothetical branches do not modify canonical World files or the parent manifest.
+- Surveyed vLLM, SGLang, LMCache, Ollama, and provider prompt caches in `CAPABILITY_MATRIX` without implementing them. Chronos is not imported; `plan_temporal_actions` maps event names to registry actions.
+- Deferred: a registry recipe, Explorer UI, agent ACLs beyond the World directory, and any live inference backend.
+
+Primary references:
+- `src/worldgen/context_registry.py`, `kv_cache.py`, `cli.py`
+- `tests/test_context_registry.py`
+- `docs/context-registry.md`
+- `docs/development/adr-0006-context-registry.md`

@@ -53,6 +53,8 @@ def _iter_record_files(world_path: Path) -> Iterator[tuple[Path, dict[str, Any]]
         rel = file.relative_to(world_path)
         if rel.parts[:2] in (("indexes", "sqlite"), ("sources", "raw")):
             continue
+        if rel.parts[:1] == ("context_registry",):
+            continue
         try:
             record = read_json(file)
         except (OSError, ValueError):

@@ -28,12 +28,13 @@ Treat `src/worldgen/` + `tests/` as authoritative. Currently implemented:
 | Templates | `templates.py`, `bundled_templates/`, recipe `apply-template` |
 | Constructs | `constructs.py`, recipe `discover-constructs` |
 | Context compilation | `context.py`, recipe `compile-context` |
+| Context Registry | `context_registry.py`, `kv_cache.py`, `worldgen registry` (not a canonical Context; metadata-only KV backend) |
 | Typed review | `review.py`, `worldgen review accept\|reject` |
 | Recipes | `recipes.py`, `worldgen recipe …` |
 | Optional models | `models.py` (LiteLLM / Ollama); off unless configured |
 | Explorer UI | `explorer_query.py`, `explorer_app.py`, templates/static, `worldgen explore-ui` (`worldgen[explorer]` extra) |
 
-**Deferred / planned:** `reconcile-claims`, transactional multi-file recipe writes, model-assisted context refinement, recipe execution from Explorer.
+**Deferred / planned:** `reconcile-claims`, transactional multi-file recipe writes, model-assisted context refinement, recipe execution from Explorer, a Context Registry recipe, and a live KV backend beyond metadata-only.
 
 Key docs: `docs/characterization-and-context.md`, `docs/world-development-recipes.md`, `docs/examples/agent-prompts.md`, ADRs in `docs/development/`, specs/plans in `docs/superpowers/`.
 

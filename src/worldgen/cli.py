@@ -8,11 +8,13 @@ import click
 
 from . import constructs as _constructs  # noqa: F401  importing registers the semantic_construct acceptance handler
 from . import context as _context
+from . import context_registry as _registry
 from . import templates as _templates  # noqa: F401  importing registers the template_application acceptance handler
 from .characterize import get_world_definition, propose_characterization  # importing registers the acceptance handler
 from .contracts import validate_world
 from .indexer import rebuild_index
 from .ingest import ingest_source
+from .kv_cache import get_backend
 from .models import resolve_model_config
 from .proposals import generate_domain_proposals
 from .recipes import compose_workflow, list_execution_history, recipe_catalog_by_id, run_recipe
@@ -588,6 +590,235 @@ def recipe_compose(path: str, recipe_ids: tuple[str, ...]) -> None:
     """Print a dependency-ordered recipe workflow."""
     order = compose_workflow(Path(path), list(recipe_ids))
     click.echo(json.dumps(order, indent=2))
+
+
+@main.group("registry")
+def registry_group() -> None:
+    """Register reusable inference contexts. Distinct from compiled `context` records."""
+
+
+def _registry_backend(name: str):
+    try:
+        return get_backend(name)
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
+@registry_group.command("list")
+@click.argument("path")
+def registry_list(path: str) -> None:
+    """List registered contexts and their recorded cache status."""
+    try:
+        rows = _registry.list_contexts(Path(path))
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(rows, indent=2, sort_keys=True))
+
+
+@registry_group.command("show")
+@click.argument("path")
+@click.argument("context_id")
+def registry_show(path: str, context_id: str) -> None:
+    """Print a registry manifest. This is recorded metadata, not a live cache probe."""
+    try:
+        record = _registry.get_context_record(Path(path), context_id)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(record, indent=2, sort_keys=True))
+
+
+@registry_group.command("create")
+@click.argument("path")
+@click.option("--name", required=True)
+@click.option("--domain", default=None)
+@click.option("--project", default=None)
+@click.option("--agent", default=None)
+@click.option("--task", default=None)
+@click.option("--compiled-context", "compiled_context_id", default=None, help="Existing compiled Context id.")
+@click.option("--entity-id", "entity_ids", multiple=True, help="Entity id to compose (repeatable).")
+@click.option("--construct-id", "construct_ids", multiple=True, help="Semantic construct id to compose (repeatable).")
+@click.option("--note", default=None, help="Operator note stored in the manifest. Secrets are rejected.")
+@click.option(
+    "--include-world-definition/--no-world-definition",
+    default=True,
+    show_default=True,
+    help="Use the World definition and foundation as semantic inputs.",
+)
+def registry_create(
+    path: str,
+    name: str,
+    domain: str | None,
+    project: str | None,
+    agent: str | None,
+    task: str | None,
+    compiled_context_id: str | None,
+    entity_ids: tuple[str, ...],
+    construct_ids: tuple[str, ...],
+    note: str | None,
+    include_world_definition: bool,
+) -> None:
+    """Register context metadata. Does not prepare a prompt or claim a KV cache."""
+    try:
+        record = _registry.create_context(
+            Path(path),
+            name=name,
+            domain=domain,
+            project=project,
+            agent=agent,
+            task=task,
+            compiled_context_id=compiled_context_id,
+            entity_ids=list(entity_ids),
+            construct_ids=list(construct_ids),
+            include_world_definition=include_world_definition,
+            note=note,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(record, indent=2, sort_keys=True))
+
+
+@registry_group.command("prepare")
+@click.argument("path")
+@click.argument("context_id")
+@click.option(
+    "--model", default=None, help="Model fingerprint. Required for cache compatibility, not for registration."
+)
+@click.option("--tokenizer", default=None)
+@click.option("--config-json", default="{}", show_default=True, help="Flat inference settings that affect cache reuse.")
+@click.option("--backend", default="metadata-only", show_default=True)
+def registry_prepare(
+    path: str,
+    context_id: str,
+    model: str | None,
+    tokenizer: str | None,
+    config_json: str,
+    backend: str,
+) -> None:
+    """Render and fingerprint a context. Cache status comes only from the backend."""
+    try:
+        config = json.loads(config_json)
+        record = _registry.prepare_context(
+            Path(path),
+            context_id,
+            model=model,
+            tokenizer=tokenizer,
+            inference_config=config,
+            backend=_registry_backend(backend),
+        )
+    except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(
+        json.dumps(
+            {
+                "id": record["id"],
+                "preparation_status": record["preparation_status"],
+                "cache_status": record["inference"]["cache_status"],
+                "cache_backend": record["inference"]["cache_backend"],
+                "fingerprints": record["fingerprints"],
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
+
+
+@registry_group.command("inspect")
+@click.argument("path")
+@click.argument("context_id")
+@click.option("--backend", default=None, help="Backend to probe. Defaults to the manifest's recorded backend.")
+def registry_inspect(path: str, context_id: str, backend: str | None) -> None:
+    """Probe cache compatibility. Recorded metadata alone is never reported as cached."""
+    try:
+        active = _registry_backend(backend) if backend else None
+        report = _registry.inspect_context(Path(path), context_id, backend=active)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(report, indent=2, sort_keys=True))
+
+
+@registry_group.command("restore")
+@click.argument("path")
+@click.argument("context_id")
+@click.option("--backend", default=None)
+def registry_restore(path: str, context_id: str, backend: str | None) -> None:
+    """Rebuild a context from Worldgen inputs and report whether a compatible cache hit exists."""
+    try:
+        active = _registry_backend(backend) if backend else None
+        report = _registry.restore_context(Path(path), context_id, backend=active)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(report, indent=2, sort_keys=True))
+
+
+@registry_group.command("branch")
+@click.argument("path")
+@click.argument("context_id")
+@click.option("--name", required=True)
+@click.option("--scenario", required=True, help="Hypothetical inputs. Not written into the World.")
+@click.option("--expires-at", default=None, help="UTC timestamp YYYY-MM-DDTHH:MM:SSZ.")
+def registry_branch(path: str, context_id: str, name: str, scenario: str, expires_at: str | None) -> None:
+    """Branch a hypothetical context. Does not modify canonical World records or the parent manifest."""
+    try:
+        record = _registry.branch_context(Path(path), context_id, name=name, scenario=scenario, expires_at=expires_at)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(record, indent=2, sort_keys=True))
+
+
+@registry_group.command("invalidate")
+@click.argument("path")
+@click.argument("context_id")
+@click.option("--backend", default=None)
+def registry_invalidate(path: str, context_id: str, backend: str | None) -> None:
+    """Mark a context invalidated and drop any backend cache reference."""
+    try:
+        active = _registry_backend(backend) if backend else None
+        record = _registry.invalidate_context(Path(path), context_id, backend=active)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(
+        json.dumps(
+            {
+                "id": record["id"],
+                "preparation_status": record["preparation_status"],
+                "cache_status": record["inference"]["cache_status"],
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
+
+
+@registry_group.command("retire")
+@click.argument("path")
+@click.argument("context_id")
+@click.option("--backend", default=None)
+def registry_retire(path: str, context_id: str, backend: str | None) -> None:
+    """Retire a context. The manifest is kept; it is no longer an operational context."""
+    try:
+        active = _registry_backend(backend) if backend else None
+        record = _registry.retire_context(Path(path), context_id, backend=active)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(
+        json.dumps(
+            {"id": record["id"], "registry_status": record["registry_status"]},
+            indent=2,
+            sort_keys=True,
+        )
+    )
+
+
+@registry_group.command("cache-status")
+@click.argument("path")
+@click.option("--backend", default="metadata-only", show_default=True)
+def registry_cache_status(path: str, backend: str) -> None:
+    """Live cache report for every registered context. Does not treat manifests as cache hits."""
+    try:
+        report = _registry.cache_status(Path(path), backend=_registry_backend(backend))
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(report, indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":

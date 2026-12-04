@@ -4,7 +4,7 @@ import json
 import re
 import zipfile
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -14,6 +14,9 @@ from .utils import normalize_text
 _CONVERSATION_FILE = re.compile(r"conversations(?:-\d+)?\.json$", re.IGNORECASE)
 _MISSING_EXPORT = "could not locate conversations.json or conversations-*.json in ChatGPT export"
 
+# Fenced code block pattern: ```language\ncode\n``` or ```\ncode\n```
+_CODE_BLOCK_PATTERN = re.compile(r"```(\w*)\n([\s\S]*?)\n```", re.MULTILINE)
+
 
 @dataclass(slots=True)
 class ExtractedObservation:
@@ -22,6 +25,45 @@ class ExtractedObservation:
     content: str
     author_role: str | None = None
     conversation_title: str | None = None
+    code_blocks: list[dict[str, str]] = field(default_factory=list)
+
+
+def _extract_code_blocks(text: str) -> tuple[str, list[dict[str, str]]]:
+    """Extract fenced code blocks from text, return (cleaned_text, code_blocks).
+
+    Each code_block dict has: language, code, char_start, char_end
+    """
+    code_blocks: list[dict[str, str]] = []
+    cleaned_parts: list[str] = []
+    last_end = 0
+
+    for match in _CODE_BLOCK_PATTERN.finditer(text):
+        start, end = match.span()
+        language = match.group(1).strip().lower()
+        code = match.group(2)
+
+        # Add text before this code block
+        if start > last_end:
+            cleaned_parts.append(text[last_end:start])
+
+        # Record the code block
+        code_blocks.append({
+            "language": language or "unknown",
+            "code": code,
+            "char_start": str(start),
+            "char_end": str(end),
+        })
+
+        # Replace with placeholder
+        cleaned_parts.append(f"\n[code block: {language or 'unknown'}]\n")
+        last_end = end
+
+    # Add remaining text
+    if last_end < len(text):
+        cleaned_parts.append(text[last_end:])
+
+    cleaned_text = "".join(cleaned_parts)
+    return cleaned_text, code_blocks
 
 
 def _to_observed_at(value: object) -> str:
@@ -145,6 +187,8 @@ def _observations_from_conversation(convo: dict) -> list[ExtractedObservation]:
         content = _text_from_content(message.get("content"))
         if not content:
             continue
+        # Extract code blocks to avoid polluting entity extraction
+        cleaned_content, code_blocks = _extract_code_blocks(content)
         author = message.get("author") if isinstance(message.get("author"), dict) else {}
         role = author.get("role") if isinstance(author, dict) else None
         author_role = role.strip() if isinstance(role, str) and role.strip() else None
@@ -154,9 +198,10 @@ def _observations_from_conversation(convo: dict) -> list[ExtractedObservation]:
                 observed_at=_to_observed_at(
                     message.get("create_time") if message.get("create_time") is not None else convo.get("create_time")
                 ),
-                content=content,
+                content=cleaned_content,
                 author_role=author_role,
                 conversation_title=conversation_title,
+                code_blocks=code_blocks,
             )
         )
     return observations

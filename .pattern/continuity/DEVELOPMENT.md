@@ -207,3 +207,17 @@ Primary references:
 - `src/worldgen/context_registry.py`, `cli.py`
 - `tests/test_context_registry.py`
 - `docs/context-registry.md`
+
+## 2026-12-04 — ChatGPT code block extraction in ingestion
+
+- Added `_extract_code_blocks()` to `src/worldgen/adapters.py` using a fenced code block regex pattern.
+- `ExtractedObservation` dataclass extended with `code_blocks: list[dict[str, str]]` field.
+- `_observations_from_conversation()` now calls `_extract_code_blocks()` on each message's content before entity extraction.
+- Code blocks stored with `language`, `code`, `char_start`, `char_end`; original content replaced with `[code block: <lang>]` placeholder.
+- Entity extraction no longer sees syntax tokens (`def`, `class`, `import`, `return`, `if`, `for`, `while`, braces, brackets) as candidate entities.
+- Preserves code blocks for future AST/tree-sitter based symbol extraction (planned).
+- All 346 tests pass; ruff and mypy clean.
+
+Primary references:
+- `src/worldgen/adapters.py`
+- `tests/test_chatgpt_export.py`, `tests/test_infra_adapters.py`

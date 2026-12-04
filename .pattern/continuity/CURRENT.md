@@ -28,6 +28,7 @@ Milestone 1 implementation baseline is active. Registered contexts can be render
 - Delivered World Explorer MVP on `feat/world-explorer-ui`: `worldgen explore-ui`, read-only query facade, bounded graph, constructs/sources, proposal accept/reject, Context compile, and read-only recipes page. See `docs/world-explorer.md`.
 - Delivered characterization, templates, constructs, review accept/reject, and context compilation (Phases 1-3 of `docs/superpowers/specs/2026-11-29-world-characterization-context-design.md`), with docs, fixture, and ADR 0005.
 - Added `kubernetes_cluster`, `ansible_facts`, and `argocd_applications` ingestion adapters with layered Ansible fixture coverage and idempotent ingest tests.
+- **ChatGPT ingestion now extracts fenced code blocks** (`src/worldgen/adapters.py`): `_extract_code_blocks()` strips ```language\ncode\n``` blocks from observation content before entity extraction, stores them in `ExtractedObservation.code_blocks` (language, code, positions), and replaces with `[code block: <lang>]` placeholder. Reduces false entities from syntax (`def`, `class`, `import`, etc.) while preserving code for future AST-based extraction.
 
 ## Active architectural decisions
 

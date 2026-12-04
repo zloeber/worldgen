@@ -4,7 +4,7 @@ import json
 import re
 import zipfile
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -14,6 +14,9 @@ from .utils import normalize_text
 _CONVERSATION_FILE = re.compile(r"conversations(?:-\d+)?\.json$", re.IGNORECASE)
 _MISSING_EXPORT = "could not locate conversations.json or conversations-*.json in ChatGPT export"
 
+# Fenced code block pattern: ```language\ncode\n``` or ```\ncode\n```
+_CODE_BLOCK_PATTERN = re.compile(r"```(\w*)\n([\s\S]*?)\n```", re.MULTILINE)
+
 
 @dataclass(slots=True)
 class ExtractedObservation:
@@ -22,6 +25,47 @@ class ExtractedObservation:
     content: str
     author_role: str | None = None
     conversation_title: str | None = None
+    code_blocks: list[dict[str, str]] = field(default_factory=list)
+
+
+def _extract_code_blocks(text: str) -> tuple[str, list[dict[str, str]]]:
+    """Extract fenced code blocks from text, return (cleaned_text, code_blocks).
+
+    Each code_block dict has: language, code, char_start, char_end
+    """
+    code_blocks: list[dict[str, str]] = []
+    cleaned_parts: list[str] = []
+    last_end = 0
+
+    for match in _CODE_BLOCK_PATTERN.finditer(text):
+        start, end = match.span()
+        language = match.group(1).strip().lower()
+        code = match.group(2)
+
+        # Add text before this code block
+        if start > last_end:
+            cleaned_parts.append(text[last_end:start])
+
+        # Record the code block
+        code_blocks.append(
+            {
+                "language": language or "unknown",
+                "code": code,
+                "char_start": str(start),
+                "char_end": str(end),
+            }
+        )
+
+        # Replace with placeholder
+        cleaned_parts.append(f"\n[code block: {language or 'unknown'}]\n")
+        last_end = end
+
+    # Add remaining text
+    if last_end < len(text):
+        cleaned_parts.append(text[last_end:])
+
+    cleaned_text = "".join(cleaned_parts)
+    return cleaned_text, code_blocks
 
 
 def _to_observed_at(value: object) -> str:
@@ -145,6 +189,8 @@ def _observations_from_conversation(convo: dict) -> list[ExtractedObservation]:
         content = _text_from_content(message.get("content"))
         if not content:
             continue
+        # Extract code blocks to avoid polluting entity extraction
+        cleaned_content, code_blocks = _extract_code_blocks(content)
         author = message.get("author") if isinstance(message.get("author"), dict) else {}
         role = author.get("role") if isinstance(author, dict) else None
         author_role = role.strip() if isinstance(role, str) and role.strip() else None
@@ -154,9 +200,10 @@ def _observations_from_conversation(convo: dict) -> list[ExtractedObservation]:
                 observed_at=_to_observed_at(
                     message.get("create_time") if message.get("create_time") is not None else convo.get("create_time")
                 ),
-                content=content,
+                content=cleaned_content,
                 author_role=author_role,
                 conversation_title=conversation_title,
+                code_blocks=code_blocks,
             )
         )
     return observations
@@ -466,10 +513,490 @@ ENTITY_PATTERN = re.compile(r"\b([A-Z][a-zA-Z0-9]+(?:\s+[A-Z][a-zA-Z0-9]+)*)\b")
 ALIAS_PATTERN = re.compile(r"(?P<main>[A-Z][\w ]+?)\s+(?:aka|AKA)\s+(?P<alias>[A-Z][\w ]+)")
 IS_PATTERN = re.compile(r"(?P<subject>[A-Za-z0-9][\w\-./: ]+?)\s+is\s+(?P<object>[^.]+)", re.IGNORECASE)
 
+# Common sentence starters / pronouns / filler words that the regex catches but aren't entities
+_STOPWORDS: set[str] = {
+    "This",
+    "That",
+    "These",
+    "Those",
+    "Here",
+    "There",
+    "Where",
+    "When",
+    "Why",
+    "How",
+    "What",
+    "Which",
+    "Who",
+    "Whose",
+    "Whom",
+    "I",
+    "We",
+    "You",
+    "He",
+    "She",
+    "They",
+    "It",
+    "Me",
+    "Us",
+    "Him",
+    "Her",
+    "Them",
+    "My",
+    "Our",
+    "Your",
+    "His",
+    "Her",
+    "Its",
+    "Their",
+    "Mine",
+    "Yours",
+    "Ours",
+    "Theirs",
+    "A",
+    "An",
+    "The",
+    "And",
+    "But",
+    "Or",
+    "Nor",
+    "So",
+    "Yet",
+    "For",
+    "Can",
+    "Could",
+    "Will",
+    "Would",
+    "Should",
+    "Must",
+    "May",
+    "Might",
+    "Shall",
+    "Do",
+    "Does",
+    "Did",
+    "Is",
+    "Are",
+    "Was",
+    "Were",
+    "Has",
+    "Have",
+    "Had",
+    "Be",
+    "Been",
+    "Being",
+    "All",
+    "Any",
+    "Some",
+    "No",
+    "Not",
+    "None",
+    "Each",
+    "Every",
+    "Either",
+    "Neither",
+    "Both",
+    "One",
+    "Two",
+    "First",
+    "Last",
+    "Next",
+    "Previous",
+    "New",
+    "Old",
+    "Good",
+    "Bad",
+    "Big",
+    "Small",
+    "Large",
+    "Little",
+    "Long",
+    "Short",
+    "High",
+    "Low",
+    "Right",
+    "Wrong",
+    "True",
+    "False",
+    "Yes",
+    "No",
+    "Maybe",
+    "Perhaps",
+    "Probably",
+    "Certainly",
+    "Definitely",
+    "Just",
+    "Only",
+    "Also",
+    "Even",
+    "Still",
+    "Yet",
+    "Already",
+    "Never",
+    "Always",
+    "Often",
+    "Sometimes",
+    "Usually",
+    "Most",
+    "More",
+    "Less",
+    "Much",
+    "Many",
+    "Few",
+    "Several",
+    "Above",
+    "Below",
+    "Under",
+    "Over",
+    "After",
+    "Before",
+    "During",
+    "Since",
+    "Until",
+    "While",
+    "Because",
+    "Although",
+    "Though",
+    "If",
+    "Unless",
+    "Whether",
+    "As",
+    "Like",
+    "Unlike",
+    "Such",
+    "Same",
+    "Different",
+    "Other",
+    "Another",
+    "Between",
+    "Among",
+    "Around",
+    "Here",
+    "There",
+    "Where",
+    "Everywhere",
+    "Somewhere",
+    "Anywhere",
+    "Nowhere",
+    "Now",
+    "Then",
+    "Today",
+    "Tomorrow",
+    "Yesterday",
+    "Later",
+    "Soon",
+    "Recently",
+    "Early",
+    "Late",
+    "Very",
+    "Too",
+    "Quite",
+    "Rather",
+    "Pretty",
+    "Fairly",
+    "Really",
+    "Actually",
+    "Basically",
+    "Essentially",
+    "Simply",
+    "Totally",
+    "Completely",
+    "Entirely",
+    "Partially",
+    "Partly",
+    "Mostly",
+    "Mainly",
+    "Primarily",
+    "Generally",
+    "Typically",
+    "Normally",
+    "Usually",
+    "Frequently",
+    "Occasionally",
+    "Regularly",
+    "Constantly",
+    "Continuously",
+    "Intermittently",
+    "Periodically",
+    "Randomly",
+    "Deliberately",
+    "Intentionally",
+    "Accidentally",
+    "Purposely",
+    "Knowingly",
+    "Unknowingly",
+    "Consciously",
+    "Unconsciously",
+    "Voluntarily",
+    "Involuntarily",
+    "Freely",
+    "Willingly",
+    "Reluctantly",
+    "Happily",
+    "Sadly",
+    "Angrily",
+    "Calmly",
+    "Quickly",
+    "Slowly",
+    "Carefully",
+    "Carelessly",
+    "Easily",
+    "Successfully",
+    "Correctly",
+    "Properly",
+    "Adequately",
+    "Sufficiently",
+    "Appropriately",
+    "Effectively",
+    "Efficiently",
+    "Productively",
+    "Creatively",
+    "Innovatively",
+    "Conventionally",
+    "Traditionally",
+    "Modernly",
+    "Progressively",
+    "Conservatively",
+    "Liberally",
+    "Radically",
+    "Moderately",
+    "Extremely",
+    "Mildly",
+    "Severely",
+    "Slightly",
+    "Significantly",
+    "Substantially",
+    "Considerably",
+    "Noticeably",
+    "Remarkably",
+    "Extraordinarily",
+    "Unusually",
+    "Surprisingly",
+    "Unexpectedly",
+    "Predictably",
+    "Naturally",
+    "Obviously",
+    "Clearly",
+    "Evidently",
+    "Manifestly",
+    "Apparently",
+    "Seemingly",
+    "Presumably",
+    "Supposedly",
+    "Allegedly",
+    "Reportedly",
+    "Theoretically",
+    "Practically",
+    "Ideally",
+    "Realistically",
+    "Optimistically",
+    "Pessimistically",
+    "Hopefully",
+    "Despairingly",
+    "Confidently",
+    "Doubtfully",
+    "Positively",
+    "Negatively",
+    "Affirmatively",
+    "Actively",
+    "Passively",
+    "Proactively",
+    "Reactively",
+    "Spontaneously",
+    "Systematically",
+    "Methodically",
+    "Haphazardly",
+    "Chaotically",
+    "Orderly",
+    "Neatly",
+    "Cleanly",
+    "Purely",
+    "Simply",
+    "Complexly",
+    "Fundamentally",
+    "Superficially",
+    "Elementarily",
+    "Thoroughly",
+    "Wholly",
+    "Fragmentarily",
+    "Holistically",
+    "Reductionistically",
+    "Analytically",
+    "Synthetically",
+    "Deductively",
+    "Inductively",
+    "Abductively",
+    "Logically",
+    "Rationally",
+    "Reasonably",
+    "Sensibly",
+    "Wisely",
+    "Intelligently",
+    "Cleverly",
+    "Insightfully",
+    "Perceptively",
+    "Discerningly",
+    "Judiciously",
+    "Prudently",
+    "Cautiously",
+    "Attentively",
+    "Mindfully",
+    "Consciously",
+    "Deliberately",
+    "Intentionally",
+    "Purposely",
+    "Goal-orientedly",
+    "Focusedly",
+    "Concentratedly",
+    "Single-mindedly",
+    "Efficiently",
+    "Productively",
+    "Effectively",
+    "Successfully",
+    "Fruitfully",
+    "Profitably",
+    "Beneficially",
+    "Advantageously",
+    "Constructively",
+    "Creatively",
+    "Innovatively",
+    "Originall",
+    "Uniquely",
+    "Novelly",
+    "Revolutionarily",
+    "Evolutionarily",
+    "Incrementally",
+    "Disruptively",
+    "Sustainingly",
+    "Breakthroughly",
+    "Iteratively",
+    "Agilely",
+    "Flexibly",
+    "Adaptively",
+    "Responsively",
+    "Proactively",
+    "Preemptively",
+    "Preventively",
+    "Curatively",
+    "Diagnostically",
+    "Systemically",
+    "Locally",
+    "Globally",
+    "Centralizedly",
+    "Decentralizedly",
+    "Distributedly",
+    "Microservicely",
+    "Serverlessly",
+    "Containerizedly",
+    "Virtualizedly",
+    "Cloud-natively",
+    "Hybridly",
+    "Multi-cloud",
+    "On-prem",
+    "Off-prem",
+    "Edge-ly",
+    "IoT-ly",
+    "AI-ly",
+    "ML-ly",
+    "DL-ly",
+    "NLP-ly",
+    "CV-ly",
+    "RL-ly",
+    "GenAI-ly",
+    "LLM-ly",
+    "RAG-ly",
+    "Agentic-ly",
+    "Autonomous-ly",
+}
+
+# Technical patterns that indicate real entities (version numbers, model names, part numbers, etc.)
+_TECH_PATTERN = re.compile(r"[A-Z][a-zA-Z0-9]*[-_][A-Z0-9]+|[A-Z]{2,}\d+|\d+\.\d+(\.\d+)?|\b[A-Z]{3,}\b")
+
 
 def extract_entity_candidates(text: str) -> list[str]:
     values = {match.group(1).strip() for match in ENTITY_PATTERN.finditer(text)}
-    return sorted(v for v in values if len(normalize_text(v)) > 2)
+    filtered = []
+    for v in values:
+        norm = normalize_text(v)
+        if len(norm) <= 2:
+            continue
+        if v in _STOPWORDS:
+            continue
+        # Keep if it looks like a technical entity (has hyphen/underscore, version, acronym, etc.)
+        # or if it's not a pure common word
+        if _TECH_PATTERN.search(v) or any(c.isdigit() for c in v) or "-" in v or "_" in v:
+            filtered.append(v)
+        elif (
+            v[0].isupper()
+            and len(v) > 3
+            and v.lower()
+            not in {
+                "this",
+                "that",
+                "with",
+                "from",
+                "have",
+                "been",
+                "were",
+                "when",
+                "then",
+                "than",
+                "them",
+                "they",
+                "there",
+                "here",
+                "what",
+                "which",
+                "who",
+                "will",
+                "would",
+                "could",
+                "should",
+                "about",
+                "after",
+                "before",
+                "because",
+                "through",
+                "between",
+                "under",
+                "over",
+                "again",
+                "where",
+                "while",
+                "during",
+                "since",
+                "until",
+                "unless",
+                "within",
+                "without",
+                "against",
+                "among",
+                "around",
+                "behind",
+                "beyond",
+                "inside",
+                "outside",
+                "underneath",
+                "throughout",
+                "upward",
+                "downward",
+                "outward",
+                "inward",
+                "onward",
+                "forward",
+                "backward",
+                "homeward",
+                "skyward",
+                "seaward",
+                "landward",
+                "eastward",
+                "westward",
+                "northward",
+                "southward",
+            }
+        ):
+            filtered.append(v)
+    return sorted(filtered)
 
 
 def extract_alias_pairs(text: str) -> list[tuple[str, str]]:

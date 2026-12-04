@@ -20,6 +20,9 @@
 - `docs/development/adr-0006-context-registry.md`  
   Context Registry manifests are operational metadata under `context_registry/`, not canonical `Context` records. KV cache status comes only from a backend. The default backend is metadata-only.
 
+- `docs/development/adr-0007-world-navigation.md`  
+  Navigation addresses and walks existing records. Sessions under `navigation/` store references, paths, and decisions. They are not a second knowledge graph. Domain is a name for a construct or terminology entry, not a new record kind.
+
 ## Decision status notes
 
 - **Established implementation:** what is in `src/worldgen/` + tests.

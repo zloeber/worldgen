@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from .contracts import is_context_registry_path
+from .contracts import is_operational_path
 from .utils import read_json
 
 JSONLD_CONTEXT = {
@@ -44,7 +44,7 @@ def _iter_canonical_records(world_path: Path) -> list[dict[str, Any]]:
             continue
         if rel.parts[:2] == ("sources", "raw"):
             continue
-        if is_context_registry_path(rel):
+        if is_operational_path(rel):
             continue
         record = read_json(json_file)
         if isinstance(record, dict) and record.get("id") and record.get("kind"):

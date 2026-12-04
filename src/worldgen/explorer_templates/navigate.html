@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Navigate · Worldgen Explorer{% endblock %}
+{% block content %}
+<h1>Navigate</h1>
+<p class="muted">Addresses name canonical records. A perspective such as <code>via</code> does not change identity. These forms only read the World.</p>
+
+<form method="get" action="/navigate" class="filters">
+  <input type="hidden" name="op" value="resolve">
+  <label>Resolve address
+    <input type="text" name="address" value="{{ address if op == 'resolve' else '' }}" placeholder="entity/e-nas">
+  </label>
+  <button type="submit">Resolve</button>
+</form>
+<form method="get" action="/navigate" class="filters">
+  <input type="hidden" name="op" value="locate">
+  <label>Locate
+    <input type="text" name="q" value="{{ q }}" placeholder="NAS backups">
+  </label>
+  <button type="submit">Locate</button>
+</form>
+<form method="get" action="/navigate" class="filters">
+  <input type="hidden" name="op" value="traverse">
+  <label>Traverse
+    <input type="text" name="address" value="{{ address if op == 'traverse' else '' }}" placeholder="entity/e-nas">
+  </label>
+  <label>Depth
+    <input type="number" name="depth" min="0" max="3" value="{{ depth }}">
+  </label>
+  <button type="submit">Traverse</button>
+</form>
+<form method="get" action="/navigate" class="filters">
+  <input type="hidden" name="op" value="reflect">
+  <label>Reflect
+    <input type="text" name="address" value="{{ address if op == 'reflect' else '' }}" placeholder="entity/e-backup">
+  </label>
+  <button type="submit">Reflect</button>
+</form>
+
+{% if error %}<p class="warning">{{ error }}</p>{% endif %}
+
+{% if result %}
+  {% if result.destination %}
+  <h2>Destination</h2>
+  <p><code>{{ result.destination.address or result.destination.resolution_method }}</code></p>
+  {% elif result.address %}
+  <h2>Address</h2>
+  <p><code>{{ result.address }}</code> ({{ result.resolution_method }})</p>
+  {% endif %}
+  {% if paths %}
+  <h2>Paths</h2>
+  <ul>
+    {% for path in paths %}
+    <li>
+      {% for step in path.steps %}
+      {{ step.from_id }} —{{ step.relationship_type }}→ {{ step.to_id }}{% if not loop.last %}; {% endif %}
+      {% endfor %}
+      <span class="muted">{{ path.steps[0].reason if path.steps else "" }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if suggestions %}
+  <h2>Suggestions</h2>
+  <ul>
+    {% for item in suggestions %}
+    <li><strong>{{ item.priority }}</strong> {{ item.reason }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if excluded %}
+  <h2>Excluded</h2>
+  <ul>
+    {% for item in excluded[:12] %}
+    <li><code>{{ item.ref }}</code> — {{ item.reason }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <h2>Result</h2>
+  <pre class="json">{{ result_json }}</pre>
+{% endif %}
+
+<h2>Sessions</h2>
+{% if sessions %}
+<table>
+  <thead><tr><th>Task</th><th>Status</th><th>Current address</th></tr></thead>
+  <tbody>
+  {% for session in sessions %}
+  <tr>
+    <td>{{ session.task }}</td>
+    <td>{{ session.status }}</td>
+    <td><code>{{ session.current_address }}</code></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No navigation sessions recorded. Start one with <code>worldgen navigate session start</code>.</p>
+{% endif %}
+{% endblock %}

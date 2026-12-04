@@ -22,6 +22,7 @@ Primary implementation references:
 - Inference/interpretation is not silently promoted to accepted fact.
 - Deterministic machinery is preferred where practical.
 - Human review governs interpretive and organizational outcomes.
+- Navigation addresses and sessions are projections of canonical records. They are not a second source of truth. See ADR 0007.
 
 ## Proposals and future direction (non-authoritative)
 

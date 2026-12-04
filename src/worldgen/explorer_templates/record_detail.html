@@ -8,6 +8,9 @@
   {% if record.get("status") %}<span class="status status-{{ record.status }}">{{ record.status }}</span>{% endif %}
   <code>{{ record.id }}</code>
 </p>
+{% if address %}
+<p>Address <a href="/navigate?op=resolve&amp;address={{ address | urlencode }}"><code>{{ address }}</code></a></p>
+{% endif %}
 <h2>Canonical record</h2>
 <pre class="json">{{ record_json }}</pre>
 {% endblock %}

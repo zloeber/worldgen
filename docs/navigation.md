@@ -1,0 +1,81 @@
+# World navigation
+
+Worldgen addresses and walks the records it already has. Navigation does not copy entities, assertions, or evidence into another graph. Sessions remember the walk. The World remains the source of truth.
+
+Grammar `was/1` is specified in [ADR 0007](development/adr-0007-world-navigation.md).
+
+## Address
+
+```text
+world://<world-id>/entity/e-nas
+entity/e-nas
+entity/storage box
+world://<world-id>/entity/e-nas?via=construct/proposal-backup-recovery
+```
+
+A relative address uses the opened World. `via` and `focus` are the perspective you used. They are not part of the record's identity. If several records match, the result is `ambiguous` and nothing is chosen.
+
+```bash
+uv run worldgen navigate resolve ./world entity/e-nas
+uv run worldgen navigate describe ./world entity/e-nas --json
+```
+
+`resolve` exits 2 when the address is ambiguous, unresolved, or names another World.
+
+## Operations
+
+| Command | What it returns |
+| --- | --- |
+| `navigate locate PATH QUERY` | A starting address, alternatives, and why they scored. |
+| `navigate traverse PATH START` | Paths. Each step names the relationship and why it was kept. |
+| `navigate expand PATH CONTEXT` | A proposed wider scope. `--apply` compiles a new Context. |
+| `navigate focus PATH CONTEXT TARGET` | The records that remain, and the records dropped with reasons. |
+| `navigate compare PATH LEFT RIGHT` | Shared records, omissions, and declared conflicts. An omission is not a conflict. |
+| `navigate simulate PATH CONTEXT SCENARIO` | A hypothetical registry branch. Canonical records stay put. |
+| `navigate reflect PATH LOCATION` | Recommendations. Nothing is accepted or rewritten. |
+
+`locate` accepts `--model` and otherwise stays deterministic. Model suggestions that name an unknown id are discarded.
+
+```bash
+uv run worldgen navigate locate ./world "Investigate NAS backup failures"
+uv run worldgen navigate traverse ./world entity/e-nas --depth 2 --relationship-type backed_up_by
+uv run worldgen navigate reflect ./world entity/e-backup
+```
+
+Add `--json` for the machine-readable result. The `execution.strategy` field is `deterministic`, `model-assisted`, or `deterministic_fallback`.
+
+## Sessions
+
+```bash
+uv run worldgen navigate session start ./world --task "Investigate NAS backup failures" --start construct/proposal-backup-recovery
+uv run worldgen navigate session inspect ./world <session-id>
+uv run worldgen navigate session resume ./world <session-id>
+```
+
+Events are append-only JSON files under `navigation/sessions/<id>/events/`. Resume reads those files and a checkpoint of record digests. It does not need the chat that produced the walk. After new World records arrive, resume reports which of them touch the visit and whether a registered Context needs a new compilation. A registry manifest is `stale` only when its own inputs changed. A new assertion the Context never included is `needs_refresh`.
+
+`expand --apply` and `focus --apply` compile a new Context and, when the subject is a registered context, call `worldgen registry` extend so the previous head is snapshotted. `simulate` calls registry branch. Preparation still uses the metadata-only cache unless a real backend is configured, so a prepared context is not reported as a cache hit.
+
+## Demonstration
+
+`scripts/demo_navigation.py` builds a disposable home-infrastructure World and prints the backup-investigation walk: locate, alias and relative addresses, traversal, reflection, expand, focus, compile, register, prepare, hypothetical branch, checkpoint, resume, a new failure assertion, and a comparison that treats the new assertion as an omission.
+
+```bash
+uv run python scripts/demo_navigation.py /tmp/worldgen-navigation-demo
+```
+
+`worldgen navigate demo PATH` runs the same story inside an existing World and writes to it.
+
+The Explorer page `/navigate` resolves, locates, traverses, and reflects without writing. Record pages show the address.
+
+## Python
+
+```python
+from worldgen.navigation import locate, resolve_address, traverse
+
+found = locate(world, "Investigate NAS backup failures")
+nas = resolve_address(world, "entity/e-nas")
+paths = traverse(world, "entity/e-nas", depth=2, relationship_types=["backed_up_by"])
+```
+
+Pass `completer=` to `locate` only when a model should suggest destinations. The completer's ids are validated against the World.

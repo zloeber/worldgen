@@ -29,6 +29,8 @@ except ImportError as exc:  # pragma: no cover - exercised only without the extr
 
 from . import context as _context
 from . import explorer_query, review
+from .navigation.address import AddressError, address_for_record, resolve_address
+from .navigation.engine import locate, reflect, traverse
 from .utils import read_json
 
 PACKAGE_DIR = Path(__file__).parent
@@ -44,6 +46,7 @@ NAV_ITEMS = [
     ("overview", "Overview", "/"),
     ("knowledge", "Knowledge", "/knowledge"),
     ("graph", "Graph", "/graph"),
+    ("navigate", "Navigate", "/navigate"),
     ("constructs", "Constructs", "/constructs"),
     ("sources", "Sources", "/sources"),
     ("proposals", "Proposals", "/proposals"),
@@ -264,11 +267,17 @@ def create_app(world_path: Path) -> Starlette:
             record = explorer_query.get_record(request.app.state.world_path, record_id)
         except FileNotFoundError:
             raise HTTPException(status_code=404, detail=f"No record with id {record_id!r}") from None
+        world = read_json(request.app.state.world_path / "world.json")
+        try:
+            address = address_for_record(world["id"], record)
+        except (AddressError, KeyError, TypeError):
+            address = None
         return render(
             request,
             "record_detail.html",
             "knowledge",
             record=record,
+            address=address,
             record_json=json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False),
         )
 
@@ -523,6 +532,57 @@ def create_app(world_path: Path) -> Starlette:
             executions=executions,
         )
 
+    async def navigate_page(request: Request) -> Response:
+        world = request.app.state.world_path
+        op = request.query_params.get("op", "").strip()
+        address = request.query_params.get("address", "").strip()
+        query = request.query_params.get("q", "").strip()
+        try:
+            depth = max(0, min(3, int(request.query_params.get("depth", "1"))))
+        except ValueError:
+            depth = 1
+        result = None
+        error = None
+        try:
+            if op == "resolve" and address:
+                result = resolve_address(world, address)
+            elif op == "locate" and query:
+                result = locate(world, query)
+            elif op == "traverse" and address:
+                result = traverse(world, address, depth=depth)
+            elif op == "reflect" and address:
+                result = reflect(world, address, depth=depth)
+            elif op:
+                error = "Choose resolve, locate, traverse, or reflect."
+        except (AddressError, FileNotFoundError, ValueError) as exc:
+            error = str(exc)
+        sessions = []
+        root = world / "navigation" / "sessions"
+        if root.is_dir():
+            for path in sorted(root.glob("*/session.json")):
+                try:
+                    record = read_json(path)
+                except (OSError, ValueError):
+                    continue
+                if isinstance(record, dict):
+                    sessions.append(record)
+        return render(
+            request,
+            "navigate.html",
+            "navigate",
+            op=op,
+            address=address,
+            q=query,
+            depth=depth,
+            error=error,
+            result=result,
+            suggestions=(result or {}).get("suggestions") or [],
+            paths=(result or {}).get("path") or [],
+            excluded=(result or {}).get("excluded") or [],
+            sessions=sessions,
+            result_json=json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False) if result else "",
+        )
+
     def placeholder(key: str, label: str):
         async def page(request: Request) -> Response:
             return render(request, "placeholder.html", key, section=label)
@@ -551,6 +611,7 @@ def create_app(world_path: Path) -> Starlette:
         Route("/contexts/{context_id}", context_page, methods=["GET"]),
         Route("/recipes", recipes_page, methods=["GET"], name="recipes"),
         Route("/graph", graph_page, methods=["GET"], name="graph"),
+        Route("/navigate", navigate_page, methods=["GET"], name="navigate"),
         Route("/api/neighborhood", neighborhood_api, methods=["GET"]),
         *(
             Route(f"/{key}", placeholder(key, label), methods=["GET"], name=key)

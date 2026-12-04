@@ -2,7 +2,7 @@
 
 ## Current milestone and objective
 
-Milestone 1 implementation baseline is active. Registered contexts can be rendered, resumed, and versioned: `restore` returns the prompt, semantic changes and `extend` keep the previous head, and `inspect` / `restore` / `cache-status` do not write. See `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity.
+Milestone 1 implementation baseline is active. Registered contexts can be rendered, resumed, and versioned, and a World can be addressed and walked without a second knowledge graph. See `docs/navigation.md` and `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity.
 
 ## Current implementation state
 
@@ -16,6 +16,7 @@ Milestone 1 implementation baseline is active. Registered contexts can be render
 - ChatGPT ingestion accepts a directory, conversation JSON, split conversation files, or a zip export and validates afterwards.
 - Optional LiteLLM interpretation can target an Ollama server. It is off unless a model is configured.
 - Context Registry manifests live in `context_registry/` and are not canonical records. `worldgen registry` prepares, renders, inspects, restores, refreshes, extends, versions, branches, invalidates, and retires them. Previous heads are copied to `context_registry/versions/` when the semantic fingerprint changes or the composition is extended. Inspect, restore, and cache-status are read-only; refresh persists cache fields. The shipped KV backend is metadata-only, so a prepared context is never reported as cached. See `docs/context-registry.md` and ADR 0006.
+- World navigation addresses existing records (`was/1`) and walks them with locate, traverse, expand, focus, compare, simulate, and reflect. Sessions under `navigation/` are append-only operational history, excluded from validation, the index, and JSON-LD. `worldgen navigate` is the CLI. The Explorer page `/navigate` is read-only. See `docs/navigation.md` and ADR 0007.
 
 ## Recently completed work
 
@@ -38,6 +39,7 @@ Milestone 1 implementation baseline is active. Registered contexts can be render
 - ADR 0004: CI checks and git-tag semantic versions driven by commit-subject prefixes.
 - ADR 0005: Additive contracts for `world_characterization`, `template_application`, and `semantic_construct` proposals, the `definition` block, and Context fields. `contract_version` stays `1.0.0`.
 - ADR 0006: Context Registry metadata is separate from compiled Contexts. Cache status comes only from a backend. No Chronos dependency and no live inference-engine client in the first slice.
+- ADR 0007: Navigation is a projection over canonical records and registry manifests. Addresses do not become identities. Sessions store references and decisions under `navigation/`. No model is required.
 
 ## Known limitations
 
@@ -62,6 +64,7 @@ Milestone 1 implementation baseline is active. Registered contexts can be render
 2. Implement one real `KVCacheBackend` only where the engine exposes a probeable cache; keep metadata-only as the default.
 3. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
 4. Add staged-write strategy for recipe mutation safety.
+5. Navigation follow-ups that are not part of WNAS v1: a navigation recipe, token-budget estimates grounded in a real tokenizer, and Chronos-driven revalidation. The session change report already names registry actions through `plan_temporal_actions`.
 
 Development delivery convention: substantive work always goes through a feature branch + PR to `main` (`AGENTS.md`, `.pattern/context/conventions.md`).
 

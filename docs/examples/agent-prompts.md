@@ -135,6 +135,25 @@ Prefer: uv run pytest tests/test_home_infra_e2e.py -q
 
 ---
 
+## 9. Navigate, then resume without the chat
+
+```text
+Using a disposable copy of the home-infrastructure fixture (scripts/demo_navigation.py or tests/test_navigation.py):
+
+1. worldgen navigate locate "Investigate NAS backup failures"
+2. Resolve entity/e-nas and the alias "storage box". Do not pick an ambiguous address.
+3. Traverse from the NAS along backed_up_by. Read the path reasons.
+4. worldgen navigate reflect on the backup-recovery construct. Recommendations are not facts.
+5. Expand, then focus onto the construct. The focus result must say what was excluded.
+6. Register and prepare the resulting Context with worldgen registry. A metadata-only prepare is not a cache hit.
+7. Checkpoint the navigation session, complete it, and resume it in a fresh turn.
+8. After a new assertion is ingested, resume should report needs_refresh. An omission is not a conflict.
+
+Do not copy entities into the session. Do not treat a hypothetical simulate branch as observed knowledge.
+```
+
+---
+
 ## Notes for prompt authors
 
 - Prefer **task-specific Contexts** over dumping `entities/` into the agent.

@@ -13,6 +13,8 @@ Milestone 1 now includes a functioning local-first prototype that can initialize
 - `docs/data-contract-v1.md`
 - `docs/world-development-recipes.md`
 - `docs/characterization-and-context.md` (characterize, templates, constructs, context compilation)
+- `docs/context-registry.md`
+- `docs/navigation.md` (addresses, traversal, sessions; ADR 0007)
 - `docs/examples/agent-prompts.md` (copy-paste prompts for agents operating Worlds / consuming Contexts)
 - `docs/world-explorer.md` (local World Explorer UI: `worldgen explore-ui`)
 - `docs/superpowers/specs/2026-11-29-world-explorer-design.md` (World Explorer UI design)
@@ -45,12 +47,12 @@ This scaffold is inspired by Patternmaker concepts and adapted for Worldgen's ex
 - Two independent organizational proposal approaches:
   - token-frequency conceptual domains
   - relationship connected components
-- Click CLI commands for init, ingest, validate, index, propose, explore, explore-ui, review, characterize, template, constructs, and context.
+- Click CLI commands for init, ingest, validate, index, propose, explore, explore-ui, review, characterize, template, constructs, context, registry, and navigate.
 - Optional LiteLLM interpretation during ingest, including an Ollama server on the network. Ingestion stays deterministic when no model is configured.
 - First-class filesystem-native recipe definitions and execution history (`recipes/definitions`, `recipes/executions`).
 - Recipe CLI for discovery, composition, execution, and history inspection.
 - World characterization (`world.json` `definition`), optional templates, semantic construct discovery, typed proposal accept/reject, and deterministic purpose-driven Context compilation for agents. See `docs/characterization-and-context.md` and `docs/examples/agent-prompts.md`.
-- World Explorer local web UI (`worldgen explore-ui`, optional `explorer` extra): browse knowledge, bounded graph neighborhoods, constructs, sources, proposals (accept/reject), Contexts (compile), and read-only recipe history. See `docs/world-explorer.md`.
+- World Explorer local web UI (`worldgen explore-ui`, optional `explorer` extra): browse knowledge, bounded graph neighborhoods, constructs, sources, proposals (accept/reject), Contexts (compile), read-only navigation, and read-only recipe history. See `docs/world-explorer.md` and `docs/navigation.md`.
 
 ## Quickstart
 

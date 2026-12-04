@@ -111,6 +111,15 @@ def is_context_registry_path(rel: Path) -> bool:
     return bool(rel.parts) and rel.parts[0] == "context_registry"
 
 
+def is_navigation_path(rel: Path) -> bool:
+    """Navigation sessions are operational history, not canonical World records."""
+    return bool(rel.parts) and rel.parts[0] == "navigation"
+
+
+def is_operational_path(rel: Path) -> bool:
+    return is_context_registry_path(rel) or is_navigation_path(rel)
+
+
 def validate_record(record: dict[str, Any], path: Path) -> list[ValidationError]:
     errors: list[ValidationError] = []
     kind = record.get("kind")
@@ -232,7 +241,7 @@ def validate_world(world_path: Path) -> list[ValidationError]:
             continue
         if rel.parts[:2] == ("recipes", "executions"):
             continue
-        if is_context_registry_path(rel):
+        if is_operational_path(rel):
             continue
         try:
             record = read_json(json_file)

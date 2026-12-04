@@ -159,6 +159,8 @@ def test_get_routes_do_not_mutate_world(client: TestClient, world: Path) -> None
         "/proposals",
         "/contexts",
         "/recipes",
+        "/navigate",
+        "/navigate?op=locate&q=NAS",
     ]:
         client.get(path)
     assert _snapshot(world) == before

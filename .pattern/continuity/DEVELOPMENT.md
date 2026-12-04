@@ -221,3 +221,19 @@ Primary references:
 Primary references:
 - `src/worldgen/adapters.py`
 - `tests/test_chatgpt_export.py`, `tests/test_infra_adapters.py`
+
+## 2026-12-04 — World navigation and addressing
+
+- Added WAS/1 addresses that resolve to existing record ids. Perspective (`via`, `focus`) is not identity. Ambiguous matches are not auto-selected. Relative addresses stay inside the opened World.
+- Added locate, traverse, expand, focus, compare, simulate, and reflect. Results cite paths, exclusions, and uncertainty. Deterministic ranking does not use embeddings. An optional model completer cannot introduce unknown ids.
+- Sessions under `navigation/` are append-only and store references plus digests. Resume replays events and reports whether a registered Context is fingerprint-stale or merely missing new records.
+- Expand and focus compile a new Context when applied. Simulate and extend use the Context Registry. Navigation files are excluded from validation, the SQLite index, JSON-LD, and Explorer scans.
+- `worldgen navigate` and a read-only Explorer `/navigate` page expose the operations. `scripts/demo_navigation.py` runs the backup-investigation story on the home-infrastructure fixture.
+- Accepted ADR 0007.
+
+Primary references:
+- `docs/development/adr-0007-world-navigation.md`
+- `docs/navigation.md`
+- `src/worldgen/navigation/`
+- `tests/test_navigation.py`
+

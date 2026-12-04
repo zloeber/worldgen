@@ -16,6 +16,7 @@ from .indexer import rebuild_index
 from .ingest import ingest_source
 from .kv_cache import get_backend
 from .models import resolve_model_config
+from .navigation.cli import navigate_group
 from .proposals import generate_domain_proposals
 from .recipes import compose_workflow, list_execution_history, recipe_catalog_by_id, run_recipe
 from .review import accept_proposal, reject_proposal
@@ -25,6 +26,9 @@ from .world import init_world
 @click.group()
 def main() -> None:
     """Local-first world package tools."""
+
+
+main.add_command(navigate_group)
 
 
 @main.command("init")

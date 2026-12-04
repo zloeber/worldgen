@@ -5,7 +5,7 @@ The Context Registry tracks reusable model contexts for a World. It is not the c
 | | Compiled Context | Context Registry |
 | --- | --- | --- |
 | Command | `worldgen context compile` / `context show` | `worldgen registry …` |
-| Files | `contexts/<id>.json` and `.md` | `context_registry/<id>.json` |
+| Files | `contexts/<id>.json` and `.md` | `context_registry/<id>.json`, previous heads under `context_registry/versions/` |
 | Role | Bounded view of World records for an agent to read | Metadata for preparing, restoring, branching, and invalidating a model prefix |
 | Contract | Canonical `Context` record, `contract_version` 1.0.0 | `schema_version` 1.0.0, not a canonical record |
 
@@ -19,9 +19,9 @@ These are independent:
 | --- | --- | --- |
 | `registry_status` | `registered`, `retired` | The manifest exists and is or is not operational |
 | `preparation_status` | `unprepared`, `prepared`, `stale`, `invalidated` | Whether the fingerprinted assembly is current |
-| `inference.cache_status` | `absent`, `present`, `incompatible` | What the backend reported at the last prepare or inspect |
+| `inference.cache_status` | `absent`, `present`, `incompatible` | What the backend reported the last time a command wrote it (`prepare`, `refresh`, `invalidate`, `retire`) |
 
-`show` prints the manifest as recorded. `inspect`, `restore`, and `cache-status` ask the backend. A manifest is never treated as a cache hit. `reusable` is true only when the context is registered, prepared, reconstructable, unexpired, and the backend reports a compatible resident cache.
+`show` prints a manifest as recorded. `inspect`, `restore`, and `cache-status` ask the backend and do not write. `refresh` persists the live preparation status and cache fields without changing fingerprints, composition, scope, or lineage. A manifest is never treated as a cache hit. `reusable` is true only when the context is registered, prepared, reconstructable, unexpired, and the backend reports a compatible resident cache. An inspect report includes `observed_at`. On a cache miss the report says `cache_reference: null` while the stored reference stays until refresh, invalidate, or retire.
 
 The shipped backend is `metadata-only`. It can prepare and restore the semantic context and will always report the cache absent.
 
@@ -35,6 +35,8 @@ Worldgen has no monotonic World revision counter. Input hashes are the revision.
 
 The rendered prompt is not stored in the manifest. Entity and assertion bodies stay in their own files.
 
+The head file stays `context_registry/<id>.json`. New manifests record `lineage.version` (starting at 1) and `lineage.extended_from_version`. A missing `lineage.version` is read as 1; existing manifests are not rewritten just to add the field. The first `prepare` does not snapshot. A later `prepare` copies the current head to `context_registry/versions/<id>/<version>.json` only when the semantic fingerprint changes, then increments `lineage.version`. A model, tokenizer, or inference-config change updates the head in place. `prepare` does not write at all when the semantic, rendered, and cache-compatibility fingerprints are unchanged. `extend` always snapshots, then replaces the composition and clears fingerprints. `create` still returns the same head for the same composition and still rejects a different composition.
+
 ## Scope
 
 Scope labels are `world_id` plus any of `domain`, `project`, `agent`, `task`, and `compiled_context_id`. They are not new graph nodes. Composition references records that already exist. Including a construct does not accept it.
@@ -45,16 +47,25 @@ Scope labels are `world_id` plus any of `domain`, `project`, `agent`, `task`, an
 worldgen registry create ./lab --name "Ops" --agent jax --entity-id e-nas
 worldgen registry list ./lab
 worldgen registry show ./lab <id>
+worldgen registry show ./lab <id> --version 1
+worldgen registry versions ./lab <id>
 worldgen registry prepare ./lab <id> --model provider/model/rev --tokenizer tokenizer/rev
+worldgen registry render ./lab <id>
 worldgen registry inspect ./lab <id>
 worldgen registry restore ./lab <id>
+worldgen registry refresh ./lab <id>
+worldgen registry extend ./lab <id> --entity-id e-nas --entity-id e-other
 worldgen registry branch ./lab <id> --name "Deployment failure" --scenario "The rollout fails closed."
 worldgen registry invalidate ./lab <id>
 worldgen registry retire ./lab <id>
 worldgen registry cache-status ./lab
 ```
 
-`restore` returns `reconstructed: true` when the World inputs still exist, and `cache_hit: true` only when `reusable` is true. With the metadata-only backend, `cache_hit` is false.
+`render` prints the prompt as text. It exits non-zero when an input file is missing. `restore` does not fail in that case: it returns `rendered: null` and `reconstructed: false`. When the inputs load, `restore` returns `rendered` (the same text as `render`) and `rendered_fingerprint`. `cache_hit` is true only when `reusable` is true. With the metadata-only backend, `cache_hit` is false. `restore` does not write the prompt or the manifest.
+
+`extend` takes the same composition options as `create` and no name or scope options. Omitted options keep the current value. Repeatable id options replace the list when passed. `--include-world-definition` and `--no-world-definition` cannot be passed together. An unchanged composition is rejected. Retired and invalidated heads are rejected. The head id does not change, and extending a hypothetical branch does not write canonical World files.
+
+`versions` lists every snapshot plus the head. `show --version` prints that manifest. Commands other than `show` address the head id only.
 
 `branch` writes a new manifest with `reality: hypothetical`. It does not modify the parent manifest, entities, assertions, or any other canonical file. The scenario is speculative. An expired branch can still be inspected; it is not reusable.
 

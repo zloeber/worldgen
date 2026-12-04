@@ -2,7 +2,7 @@
 
 ## Current milestone and objective
 
-Milestone 1 implementation baseline is active. The Context Registry slice (ADR 0006) is implemented on `feat/context-registry`: durable prepared-context manifests, three-way fingerprinting, a metadata-only KV backend, and `worldgen registry`. It is not merged. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity.
+Milestone 1 implementation baseline is active. Registered contexts can be rendered, resumed, and versioned: `restore` returns the prompt, semantic changes and `extend` keep the previous head, and `inspect` / `restore` / `cache-status` do not write. See `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity.
 
 ## Current implementation state
 
@@ -15,10 +15,11 @@ Milestone 1 implementation baseline is active. The Context Registry slice (ADR 0
 - SecretZero skills are installed under `.agents/skills` and `.cursor/skills`. `Secretfile.yml` declares `pat_token` for the `zloeber/worldgen` Actions secret `PAT_TOKEN`. That secret is seeded with a fine-grained PAT owned by `zloeber`.
 - ChatGPT ingestion accepts a directory, conversation JSON, split conversation files, or a zip export and validates afterwards.
 - Optional LiteLLM interpretation can target an Ollama server. It is off unless a model is configured.
-- Context Registry manifests live in `context_registry/` and are not canonical records. `worldgen registry` prepares, inspects, restores, branches, invalidates, and retires them. The shipped KV backend is metadata-only, so a prepared context is never reported as cached. See `docs/context-registry.md` and ADR 0006.
+- Context Registry manifests live in `context_registry/` and are not canonical records. `worldgen registry` prepares, renders, inspects, restores, refreshes, extends, versions, branches, invalidates, and retires them. Previous heads are copied to `context_registry/versions/` when the semantic fingerprint changes or the composition is extended. Inspect, restore, and cache-status are read-only; refresh persists cache fields. The shipped KV backend is metadata-only, so a prepared context is never reported as cached. See `docs/context-registry.md` and ADR 0006.
 
 ## Recently completed work
 
+- Registered contexts can be resumed and versioned: `restore` and `render` return the prompt, semantic changes and `extend` snapshot the previous head, and inspect/restore/cache-status do not write. `refresh` persists cache fields. See `docs/context-registry.md`.
 - Added light/dark mode to the World Explorer: OS preference by default, header toggle persisted in `localStorage`, palettes as CSS variables, content-hashed asset URLs. See `docs/world-explorer.md`.
 - Added a checked-in, deterministic demo World at `examples/demo-world/` built from the home-lab fixture by `scripts/build_demo_world.py`. `task demo:rebuild` regenerates it and `task demo:check` (also in `task prepush`) fails on drift. `WORLDGEN_FIXED_TIME` pins `utc_now()` for reproducible builds.
 - Enforced local lint + tests before every push via `.githooks/pre-push`, `task prepush`, `task setup` (`core.hooksPath`), and Cursor `.cursor/hooks.json` push gate.
@@ -56,11 +57,10 @@ Milestone 1 implementation baseline is active. The Context Registry slice (ADR 0
 
 ## Immediate next steps
 
-1. Merge the Context Registry slice (`feat/context-registry`) after review.
-2. Add a `prepare-context` recipe that calls the registry service and writes a normal recipe execution record.
-3. Implement one real `KVCacheBackend` only where the engine exposes a probeable cache; keep metadata-only as the default.
-4. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
-5. Add staged-write strategy for recipe mutation safety.
+1. Add a `prepare-context` recipe that calls the registry service and writes a normal recipe execution record.
+2. Implement one real `KVCacheBackend` only where the engine exposes a probeable cache; keep metadata-only as the default.
+3. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
+4. Add staged-write strategy for recipe mutation safety.
 
 Development delivery convention: substantive work always goes through a feature branch + PR to `main` (`AGENTS.md`, `.pattern/context/conventions.md`).
 

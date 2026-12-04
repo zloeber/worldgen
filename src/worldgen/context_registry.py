@@ -89,7 +89,7 @@ def create_context(
             raise ValueError(f"context is retired: {context_id}")
         if existing.get("composition") != composition:
             raise ValueError(
-                f"context already registered with a different composition: {context_id}. Branch or retire it."
+                f"context already registered with a different composition: {context_id}. Use extend to change it."
             )
         return existing
     record = _blank(
@@ -151,6 +151,17 @@ def prepare_context(
         tokenizer=tokenizer_fp,
         inference_config=config,
     )
+    stored = record.get("fingerprints") or {}
+    if (
+        stored.get("semantic") == fingerprints["semantic"]
+        and stored.get("rendered") == fingerprints["rendered"]
+        and stored.get("cache_compatibility") == fingerprints["cache_compatibility"]
+    ):
+        return record
+    stored_semantic = stored.get("semantic")
+    if isinstance(stored_semantic, str) and stored_semantic != fingerprints["semantic"]:
+        _snapshot_head(world_path, record)
+        record["lineage"]["version"] = _lineage_version(record) + 1
     active = backend or get_backend()
     report = active.prepare(compatibility_fingerprint=fingerprints["cache_compatibility"])
     now = utc_now()
@@ -179,58 +190,27 @@ def inspect_context(
     *,
     backend: KVCacheBackend | None = None,
 ) -> dict[str, Any]:
+    """Probe a registered context without writing the manifest."""
+    record = json.loads(json.dumps(get_context_record(world_path, context_id)))
+    return _probe(world_path, record, backend=backend)
+
+
+def refresh_context(
+    world_path: Path,
+    context_id: str,
+    *,
+    backend: KVCacheBackend | None = None,
+) -> dict[str, Any]:
+    """Persist the live preparation and cache fields. Fingerprints stay as recorded."""
     record = get_context_record(world_path, context_id)
-    now = utc_now()
-    expired = _expired(record, now)
-    try:
-        current = fingerprints_for(
-            world_path,
-            record,
-            model=record["inference"].get("model_fingerprint") or "unspecified",
-            tokenizer=record["inference"].get("tokenizer_fingerprint") or "unspecified",
-            inference_config=record["inference"].get("inference_config") or {},
-            renderer_version=RENDERER_VERSION,
-        )
-        reconstructable = True
-        current_semantic = current["semantic"]
-        current_compatibility = current["cache_compatibility"]
-    except FileNotFoundError:
-        reconstructable = False
-        current_semantic = None
-        current_compatibility = record["fingerprints"].get("cache_compatibility")
-    stored_semantic = record["fingerprints"].get("semantic")
-    drifted = stored_semantic is not None and current_semantic is not None and stored_semantic != current_semantic
-    if record["preparation_status"] == "prepared" and (not reconstructable or drifted or expired):
-        record["preparation_status"] = "stale"
-    active = backend or get_backend(record["inference"].get("cache_backend") or "metadata-only")
-    report = active.inspect(
-        record["inference"].get("cache_reference"),
-        compatibility_fingerprint=current_compatibility,
-    )
-    _apply_report(record, report)
-    record["lifecycle"]["cache_verified_at"] = now
-    record["lifecycle"]["updated_at"] = now
-    _write(world_path, record)
-    reusable = (
-        record["registry_status"] == "registered"
-        and record["preparation_status"] == "prepared"
-        and record["inference"]["cache_status"] == "present"
-        and reconstructable
-        and not expired
-    )
-    return {
-        "id": record["id"],
-        "registry_status": record["registry_status"],
-        "preparation_status": record["preparation_status"],
-        "reality": record["reality"],
-        "cache_status": record["inference"]["cache_status"],
-        "cache_backend": record["inference"]["cache_backend"],
-        "cache_reference": record["inference"]["cache_reference"],
-        "reusable": reusable,
-        "expired": expired,
-        "reconstructable": reconstructable,
-        "detail": report.detail,
+    protected = {
+        key: json.loads(json.dumps(record[key]))
+        for key in ("fingerprints", "source_revisions", "composition", "scope", "lineage")
     }
+    report = _probe(world_path, record, backend=backend)
+    record.update(protected)
+    _write(world_path, record)
+    return report
 
 
 def restore_context(
@@ -240,10 +220,24 @@ def restore_context(
     backend: KVCacheBackend | None = None,
 ) -> dict[str, Any]:
     inspected = inspect_context(world_path, context_id, backend=backend)
+    rendered = None
+    rendered_fingerprint = None
+    if inspected["reconstructable"]:
+        record = get_context_record(world_path, context_id)
+        rendered = render_context(world_path, record)
+        rendered_fingerprint = fingerprints_for(
+            world_path,
+            record,
+            model=record["inference"].get("model_fingerprint") or "unspecified",
+            tokenizer=record["inference"].get("tokenizer_fingerprint") or "unspecified",
+            inference_config=record["inference"].get("inference_config") or {},
+        )["rendered"]
     return {
         **inspected,
         "cache_hit": inspected["reusable"],
         "reconstructed": inspected["reconstructable"],
+        "rendered": rendered,
+        "rendered_fingerprint": rendered_fingerprint,
     }
 
 
@@ -311,6 +305,83 @@ def retire_context(
     record["lifecycle"]["retired_at"] = utc_now()
     record["lifecycle"]["updated_at"] = record["lifecycle"]["retired_at"]
     _write(world_path, record)
+    return record
+
+
+def extend_context(
+    world_path: Path,
+    context_id: str,
+    *,
+    compiled_context_id: str | None = None,
+    entity_ids: list[str] | None = None,
+    construct_ids: list[str] | None = None,
+    include_world_definition: bool | None = None,
+    note: str | None = None,
+) -> dict[str, Any]:
+    """Replace the head composition and keep the previous head as an immutable version."""
+    record = get_context_record(world_path, context_id)
+    if record["registry_status"] == "retired":
+        raise ValueError(f"context is retired: {context_id}")
+    if record["registry_status"] != "registered":
+        raise ValueError(f"context is not registered: {context_id}")
+    if record["preparation_status"] == "invalidated":
+        raise ValueError(f"context is invalidated: {context_id}")
+    current = record["composition"]
+    composition = _composition(
+        world_path,
+        compiled_context_id=current.get("compiled_context_id") if compiled_context_id is None else compiled_context_id,
+        entity_ids=list(current.get("entity_ids") or []) if entity_ids is None else entity_ids,
+        construct_ids=list(current.get("construct_ids") or []) if construct_ids is None else construct_ids,
+        include_world_definition=current.get("include_world_definition", True)
+        if include_world_definition is None
+        else include_world_definition,
+        note=current.get("note") if note is None else note,
+    )
+    if composition == current:
+        raise ValueError(f"composition unchanged: {context_id}")
+    _snapshot_head(world_path, record)
+    version = _lineage_version(record)
+    record["lineage"]["version"] = version + 1
+    record["lineage"]["extended_from_version"] = version
+    record["composition"] = composition
+    record["preparation_status"] = "unprepared"
+    record["fingerprints"] = {"semantic": None, "rendered": None, "cache_compatibility": None}
+    record["source_revisions"] = {}
+    record["inference"]["cache_status"] = "absent"
+    record["inference"]["cache_reference"] = None
+    record["inference"]["model_fingerprint"] = None
+    record["inference"]["tokenizer_fingerprint"] = None
+    record["lifecycle"]["updated_at"] = utc_now()
+    _write(world_path, record)
+    return record
+
+
+def list_versions(world_path: Path, context_id: str) -> list[dict[str, Any]]:
+    head = get_context_record(world_path, context_id)
+    rows = []
+    directory = world_path / REGISTRY_DIR / "versions" / context_id
+    if directory.is_dir():
+        for path in sorted(directory.glob("*.json")):
+            record = read_json(path)
+            if isinstance(record, dict) and record.get("record_type") == RECORD_TYPE:
+                rows.append(_version_summary(world_path, record, path))
+    rows.append(_version_summary(world_path, head, _manifest_path(world_path, context_id)))
+    rows.sort(key=lambda item: item["version"])
+    return rows
+
+
+def get_context_version(world_path: Path, context_id: str, version: int) -> dict[str, Any]:
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise FileNotFoundError(f"registered context version not found: {context_id} version {version}")
+    head = get_context_record(world_path, context_id)
+    if version == _lineage_version(head):
+        return head
+    path = world_path / REGISTRY_DIR / "versions" / context_id / f"{version}.json"
+    if not path.is_file():
+        raise FileNotFoundError(f"registered context version not found: {context_id} version {version}")
+    record = read_json(path)
+    if record.get("record_type") != RECORD_TYPE:
+        raise ValueError(f"not a context registry manifest: {context_id}")
     return record
 
 
@@ -404,6 +475,10 @@ def _blank(
     expires_at: str | None,
 ) -> dict[str, Any]:
     now = utc_now()
+    stored_lineage = dict(lineage)
+    stored_lineage.setdefault("version", 1)
+    if "extended_from_version" not in stored_lineage:
+        stored_lineage["extended_from_version"] = None
     return {
         "schema_version": SCHEMA_VERSION,
         "record_type": RECORD_TYPE,
@@ -424,7 +499,7 @@ def _blank(
             "cache_status": "absent",
             "inference_config": {},
         },
-        "lineage": lineage,
+        "lineage": stored_lineage,
         "sharing": {"mode": "isolated"},
         "renderer_version": RENDERER_VERSION,
         "lifecycle": {
@@ -450,6 +525,87 @@ def _summary(record: dict[str, Any]) -> dict[str, Any]:
         "cache_status": record["inference"]["cache_status"],
         "cache_backend": record["inference"]["cache_backend"],
         "parent_id": record["lineage"].get("parent_id"),
+    }
+
+
+def _probe(world_path: Path, record: dict[str, Any], *, backend: KVCacheBackend | None) -> dict[str, Any]:
+    now = utc_now()
+    expired = _expired(record, now)
+    try:
+        current = fingerprints_for(
+            world_path,
+            record,
+            model=record["inference"].get("model_fingerprint") or "unspecified",
+            tokenizer=record["inference"].get("tokenizer_fingerprint") or "unspecified",
+            inference_config=record["inference"].get("inference_config") or {},
+            renderer_version=RENDERER_VERSION,
+        )
+        reconstructable = True
+        current_semantic = current["semantic"]
+        current_compatibility = current["cache_compatibility"]
+    except FileNotFoundError:
+        reconstructable = False
+        current_semantic = None
+        current_compatibility = record["fingerprints"].get("cache_compatibility")
+    stored_semantic = record["fingerprints"].get("semantic")
+    drifted = stored_semantic is not None and current_semantic is not None and stored_semantic != current_semantic
+    if record["preparation_status"] == "prepared" and (not reconstructable or drifted or expired):
+        record["preparation_status"] = "stale"
+    active = backend or get_backend(record["inference"].get("cache_backend") or "metadata-only")
+    report = active.inspect(
+        record["inference"].get("cache_reference"),
+        compatibility_fingerprint=current_compatibility,
+    )
+    _apply_report(record, report)
+    record["lifecycle"]["cache_verified_at"] = now
+    record["lifecycle"]["updated_at"] = now
+    reusable = (
+        record["registry_status"] == "registered"
+        and record["preparation_status"] == "prepared"
+        and record["inference"]["cache_status"] == "present"
+        and reconstructable
+        and not expired
+    )
+    return {
+        "id": record["id"],
+        "registry_status": record["registry_status"],
+        "preparation_status": record["preparation_status"],
+        "reality": record["reality"],
+        "cache_status": record["inference"]["cache_status"],
+        "cache_backend": record["inference"]["cache_backend"],
+        "cache_reference": record["inference"]["cache_reference"],
+        "reusable": reusable,
+        "expired": expired,
+        "reconstructable": reconstructable,
+        "observed_at": now,
+        "detail": report.detail,
+    }
+
+
+def _snapshot_head(world_path: Path, record: dict[str, Any]) -> None:
+    version = _lineage_version(record)
+    directory = world_path / REGISTRY_DIR / "versions" / record["id"]
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{version}.json"
+    if path.exists():
+        raise ValueError(f"context version already exists: {record['id']} version {version}")
+    path.write_bytes(_manifest_path(world_path, record["id"]).read_bytes())
+
+
+def _lineage_version(record: dict[str, Any]) -> int:
+    lineage = record.get("lineage")
+    value = lineage.get("version") if isinstance(lineage, dict) else None
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    return 1
+
+
+def _version_summary(world_path: Path, record: dict[str, Any], path: Path) -> dict[str, Any]:
+    return {
+        "version": _lineage_version(record),
+        "semantic": record.get("fingerprints", {}).get("semantic"),
+        "preparation_status": record.get("preparation_status"),
+        "path": path.relative_to(world_path).as_posix(),
     }
 
 

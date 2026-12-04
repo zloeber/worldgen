@@ -542,7 +542,7 @@ def extract_entity_candidates(text: str) -> list[str]:
         # or if it's not a pure common word
         if _TECH_PATTERN.search(v) or any(c.isdigit() for c in v) or "-" in v or "_" in v:
             filtered.append(v)
-        elif v[0].isupper() and len(v) > 3 and not v.lower() in {"this", "that", "with", "from", "have", "been", "were", "when", "then", "than", "them", "they", "there", "here", "what", "which", "who", "will", "would", "could", "should", "about", "after", "before", "because", "through", "between", "under", "over", "again", "where", "while", "during", "since", "until", "unless", "within", "without", "against", "among", "around", "behind", "beyond", "inside", "outside", "underneath", "throughout", "upward", "downward", "outward", "inward", "onward", "forward", "backward", "homeward", "skyward", "seaward", "landward", "eastward", "westward", "northward", "southward"}:
+        elif v[0].isupper() and len(v) > 3 and v.lower() not in {"this", "that", "with", "from", "have", "been", "were", "when", "then", "than", "them", "they", "there", "here", "what", "which", "who", "will", "would", "could", "should", "about", "after", "before", "because", "through", "between", "under", "over", "again", "where", "while", "during", "since", "until", "unless", "within", "without", "against", "among", "around", "behind", "beyond", "inside", "outside", "underneath", "throughout", "upward", "downward", "outward", "inward", "onward", "forward", "backward", "homeward", "skyward", "seaward", "landward", "eastward", "westward", "northward", "southward"}:
             filtered.append(v)
     return sorted(filtered)
 

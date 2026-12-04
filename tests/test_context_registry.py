@@ -15,13 +15,17 @@ from worldgen.context_registry import (
     branch_context,
     cache_status,
     create_context,
+    extend_context,
     fingerprints_for,
     get_context_record,
+    get_context_version,
     inspect_context,
     invalidate_context,
     list_contexts,
+    list_versions,
     plan_temporal_actions,
     prepare_context,
+    refresh_context,
     render_context,
     restore_context,
     retire_context,
@@ -159,7 +163,7 @@ def test_register_is_durable_metadata_and_not_a_canonical_record(tmp_path: Path)
 
     again = create_context(world, name="Jax Infrastructure", agent="jax", entity_ids=["e-nas"])
     assert again == created
-    with pytest.raises(ValueError, match="different composition"):
+    with pytest.raises(ValueError, match="different composition.*extend"):
         create_context(world, name="Jax Infrastructure", agent="jax", entity_ids=[])
 
 
@@ -251,15 +255,26 @@ def test_evicted_cache_keeps_the_registration_reconstructable(tmp_path: Path) ->
     record = create_context(world, name="Ops", entity_ids=["e-nas"])
     prepare_context(world, record["id"], model="m", tokenizer="t", backend=backend)
     backend.store.clear()
+    path = world / "context_registry" / f"{record['id']}.json"
+    before = path.read_bytes()
+    fingerprints = read_json(path)["fingerprints"]
     inspected = inspect_context(world, record["id"], backend=backend)
     assert inspected["preparation_status"] == "prepared"
     assert inspected["cache_status"] == "absent"
+    assert inspected["cache_reference"] is None
     assert inspected["reusable"] is False
-    saved = get_context_record(world, record["id"])
-    assert saved["inference"]["cache_reference"] is None
+    assert inspected["observed_at"] == NOW
+    assert path.read_bytes() == before
     restored = restore_context(world, record["id"], backend=backend)
     assert restored["reconstructed"] is True
     assert restored["cache_hit"] is False
+    assert path.read_bytes() == before
+    refreshed = refresh_context(world, record["id"], backend=backend)
+    assert refreshed["cache_status"] == "absent"
+    assert refreshed["cache_reference"] is None
+    saved = get_context_record(world, record["id"])
+    assert saved["inference"]["cache_reference"] is None
+    assert saved["fingerprints"] == fingerprints
 
 
 def test_branch_is_hypothetical_and_does_not_mutate_canonical_state(tmp_path: Path) -> None:
@@ -434,3 +449,241 @@ def test_registry_cli_distinguishes_recorded_metadata_from_live_cache(tmp_path: 
 
     missing = _invoke("registry", "show", str(world), "missing")
     assert missing.exit_code != 0
+
+
+def test_restore_returns_the_rendered_prompt(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    record = create_context(world, name="Ops", entity_ids=["e-nas"])
+    prepare_context(world, record["id"], model="m", tokenizer="t")
+    head = get_context_record(world, record["id"])
+    restored = restore_context(world, record["id"])
+    rendered = render_context(world, head)
+    assert restored["reconstructed"] is True
+    assert restored["rendered"] == rendered
+    assert restored["rendered_fingerprint"] == fingerprints_for(world, head)["rendered"]
+    assert restored["rendered_fingerprint"].startswith("sha256:")
+    assert "rendered" not in head
+
+
+def test_restore_without_inputs_returns_null_rendered(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    record = create_context(world, name="Ops", entity_ids=["e-nas"], include_world_definition=False)
+    prepare_context(world, record["id"], model="m", tokenizer="t")
+    (world / "entities" / "e-nas.json").unlink()
+    restored = restore_context(world, record["id"])
+    assert restored["reconstructed"] is False
+    assert restored["rendered"] is None
+    assert restored["rendered_fingerprint"] is None
+    assert restored["cache_hit"] is False
+
+
+def test_registry_render_prints_prompt_text(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    created = json.loads(_invoke("registry", "create", str(world), "--name", "Ops", "--entity-id", "e-nas").output)
+    rendered = _invoke("registry", "render", str(world), created["id"])
+    assert rendered.exit_code == 0, rendered.output
+    assert rendered.output.startswith("worldgen-prepared-context")
+    assert not rendered.output.lstrip().startswith("{")
+
+
+def test_registry_render_fails_when_an_input_is_missing(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    created = json.loads(
+        _invoke(
+            "registry",
+            "create",
+            str(world),
+            "--name",
+            "Ops",
+            "--entity-id",
+            "e-nas",
+            "--no-world-definition",
+        ).output
+    )
+    (world / "entities" / "e-nas.json").unlink()
+    rendered = _invoke("registry", "render", str(world), created["id"])
+    assert rendered.exit_code != 0
+    restored = json.loads(_invoke("registry", "restore", str(world), created["id"]).output)
+    assert restored["rendered"] is None
+    assert restored["reconstructed"] is False
+
+
+def test_inspect_and_cache_status_leave_the_head_unchanged(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    backend = MemoryBackend()
+    record = create_context(world, name="Ops", entity_ids=["e-nas"], include_world_definition=False)
+    prepare_context(world, record["id"], model="m", tokenizer="t", backend=backend)
+    path = world / "context_registry" / f"{record['id']}.json"
+    before = path.read_bytes()
+
+    _entity(world, "e-nas", "renamed-label")
+    inspected = inspect_context(world, record["id"], backend=backend)
+    assert inspected["preparation_status"] == "stale"
+    assert inspected["observed_at"] == NOW
+    assert path.read_bytes() == before
+    status = cache_status(world, backend=backend)
+    assert status["contexts"][0]["preparation_status"] == "stale"
+    assert status["contexts"][0]["observed_at"] == NOW
+    assert path.read_bytes() == before
+
+    _entity(world, "e-nas", LABEL)
+    backend.store.clear()
+    evicted = inspect_context(world, record["id"], backend=backend)
+    assert evicted["cache_status"] == "absent"
+    assert evicted["cache_reference"] is None
+    assert path.read_bytes() == before
+    cache_status(world, backend=backend)
+    assert path.read_bytes() == before
+
+
+def test_second_prepare_snapshots_a_semantic_change(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    record = create_context(world, name="Ops", entity_ids=["e-nas"], include_world_definition=False)
+    prepare_context(world, record["id"], model="m", tokenizer="t")
+    previous = get_context_record(world, record["id"])["fingerprints"]["semantic"]
+    _entity(world, "e-nas", "renamed-label")
+    prepare_context(world, record["id"], model="m", tokenizer="t")
+    head = get_context_record(world, record["id"])
+    snapshot = read_json(world / "context_registry" / "versions" / record["id"] / "1.json")
+    assert snapshot["fingerprints"]["semantic"] == previous
+    assert snapshot["lineage"]["version"] == 1
+    assert head["fingerprints"]["semantic"] != previous
+    assert head["lineage"]["version"] == 2
+    assert head["lineage"]["extended_from_version"] is None
+
+
+def test_unchanged_prepare_does_not_rewrite_the_head(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    record = create_context(world, name="Ops", entity_ids=["e-nas"])
+    prepare_context(world, record["id"], model="m", tokenizer="t")
+    path = world / "context_registry" / f"{record['id']}.json"
+    path.chmod(0o444)
+    try:
+        again = prepare_context(world, record["id"], model="m", tokenizer="t")
+    finally:
+        path.chmod(0o644)
+    assert again["preparation_status"] == "prepared"
+    assert again["lifecycle"]["prepared_at"] == NOW
+    assert not (world / "context_registry" / "versions" / record["id"]).exists()
+
+
+def test_model_change_updates_the_head_without_a_snapshot(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    record = create_context(world, name="Ops", entity_ids=["e-nas"])
+    prepared = prepare_context(world, record["id"], model="model-a", tokenizer="tok-a")
+    updated = prepare_context(world, record["id"], model="model-b", tokenizer="tok-a")
+    assert updated["inference"]["model_fingerprint"] == "model-b"
+    assert updated["inference"]["model_fingerprint"] != prepared["inference"]["model_fingerprint"]
+    assert updated["fingerprints"]["semantic"] == prepared["fingerprints"]["semantic"]
+    assert updated["fingerprints"]["cache_compatibility"] != prepared["fingerprints"]["cache_compatibility"]
+    assert updated["lineage"]["version"] == 1
+    assert not (world / "context_registry" / "versions" / record["id"]).exists()
+
+
+def test_extend_snapshots_the_previous_composition(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    _entity(world, "e-other", "other")
+    record = create_context(world, name="Ops", entity_ids=["e-nas"], include_world_definition=False)
+    prepare_context(world, record["id"], model="m", tokenizer="t")
+    extended = extend_context(world, record["id"], entity_ids=["e-nas", "e-other"])
+    snapshot = read_json(world / "context_registry" / "versions" / record["id"] / "1.json")
+    assert snapshot["composition"]["entity_ids"] == ["e-nas"]
+    assert snapshot["preparation_status"] == "prepared"
+    assert extended["id"] == record["id"]
+    assert extended["composition"]["entity_ids"] == ["e-nas", "e-other"]
+    assert extended["preparation_status"] == "unprepared"
+    assert extended["fingerprints"] == {"semantic": None, "rendered": None, "cache_compatibility": None}
+    assert extended["source_revisions"] == {}
+    assert extended["inference"]["cache_status"] == "absent"
+    assert extended["inference"]["cache_reference"] is None
+    assert extended["inference"]["model_fingerprint"] is None
+    assert extended["inference"]["tokenizer_fingerprint"] is None
+    assert extended["lineage"]["version"] == 2
+    assert extended["lineage"]["extended_from_version"] == 1
+    assert extended["reality"] == "observed"
+    listed = list_contexts(world)
+    assert [item["id"] for item in listed] == [record["id"]]
+
+    with pytest.raises(ValueError, match="composition unchanged"):
+        extend_context(world, record["id"], entity_ids=["e-other", "e-nas"])
+    with pytest.raises(ValueError, match="different composition"):
+        create_context(world, name="Ops", entity_ids=["e-nas"])
+    same = create_context(world, name="Ops", entity_ids=["e-nas", "e-other"], include_world_definition=False)
+    assert same["id"] == record["id"]
+
+    versions = list_versions(world, record["id"])
+    assert [item["version"] for item in versions] == [1, 2]
+    assert versions[0]["semantic"] == snapshot["fingerprints"]["semantic"]
+    assert versions[0]["preparation_status"] == "prepared"
+    assert versions[0]["path"] == f"context_registry/versions/{record['id']}/1.json"
+    assert versions[1]["path"] == f"context_registry/{record['id']}.json"
+    assert get_context_version(world, record["id"], 1)["composition"]["entity_ids"] == ["e-nas"]
+    assert get_context_version(world, record["id"], 2)["preparation_status"] == "unprepared"
+    with pytest.raises(FileNotFoundError):
+        get_context_version(world, record["id"], 3)
+
+    assert validate_world(world) == []
+    indexed = [row[0] for row in sqlite3.connect(rebuild_index(world)).execute("SELECT id FROM records")]
+    assert record["id"] not in indexed
+
+
+def test_extend_rejects_retired_and_invalidated_heads(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    _entity(world, "e-other", "other")
+    record = create_context(world, name="Ops", entity_ids=["e-nas"])
+    invalidate_context(world, record["id"])
+    with pytest.raises(ValueError, match="invalidated"):
+        extend_context(world, record["id"], entity_ids=["e-other"])
+    retire_context(world, record["id"])
+    with pytest.raises(ValueError, match="retired"):
+        extend_context(world, record["id"], entity_ids=["e-other"])
+    with pytest.raises(FileNotFoundError):
+        extend_context(world, "pctx-missing", entity_ids=["e-other"])
+
+
+def test_registry_extend_versions_and_show_cli(tmp_path: Path) -> None:
+    world = _world(tmp_path)
+    _entity(world, "e-other", "other")
+    created = json.loads(
+        _invoke(
+            "registry",
+            "create",
+            str(world),
+            "--name",
+            "Ops",
+            "--entity-id",
+            "e-nas",
+            "--include-world-definition",
+        ).output
+    )
+    context_id = created["id"]
+    noted = _invoke("registry", "extend", str(world), context_id, "--note", "keep the entity")
+    assert noted.exit_code == 0, noted.output
+    noted_record = json.loads(noted.output)
+    assert noted_record["composition"]["entity_ids"] == ["e-nas"]
+    assert noted_record["composition"]["include_world_definition"] is True
+    assert noted_record["composition"]["note"] == "keep the entity"
+
+    both = _invoke(
+        "registry",
+        "extend",
+        str(world),
+        context_id,
+        "--include-world-definition",
+        "--no-world-definition",
+    )
+    assert both.exit_code != 0
+
+    replaced = _invoke("registry", "extend", str(world), context_id, "--entity-id", "e-other")
+    assert replaced.exit_code == 0, replaced.output
+    assert json.loads(replaced.output)["composition"]["entity_ids"] == ["e-other"]
+
+    versions = json.loads(_invoke("registry", "versions", str(world), context_id).output)
+    assert [item["version"] for item in versions] == [1, 2, 3]
+    shown = json.loads(_invoke("registry", "show", str(world), context_id, "--version", "1").output)
+    assert shown["composition"]["entity_ids"] == ["e-nas"]
+    assert shown["composition"]["note"] is None
+    missing = _invoke("registry", "show", str(world), context_id, "--version", "9")
+    assert missing.exit_code != 0
+    head = json.loads(_invoke("registry", "show", str(world), context_id).output)
+    assert head["lineage"]["version"] == 3

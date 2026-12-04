@@ -1,7 +1,7 @@
 # Context Registry Resume: Design
 
 Date: 2026-12-03
-Status: Ready for implementation
+Status: Implemented
 Depends on: ADR 0006 and `docs/context-registry.md` (merged in PR #22, `d3614de`)
 
 ## Goal

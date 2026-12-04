@@ -618,10 +618,14 @@ def registry_list(path: str) -> None:
 @registry_group.command("show")
 @click.argument("path")
 @click.argument("context_id")
-def registry_show(path: str, context_id: str) -> None:
+@click.option("--version", "version", type=int, default=None, help="Manifest version. Defaults to the head.")
+def registry_show(path: str, context_id: str, version: int | None) -> None:
     """Print a registry manifest. This is recorded metadata, not a live cache probe."""
     try:
-        record = _registry.get_context_record(Path(path), context_id)
+        if version is None:
+            record = _registry.get_context_record(Path(path), context_id)
+        else:
+            record = _registry.get_context_version(Path(path), context_id, version)
     except (FileNotFoundError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
     click.echo(json.dumps(record, indent=2, sort_keys=True))
@@ -722,12 +726,25 @@ def registry_prepare(
     )
 
 
+@registry_group.command("render")
+@click.argument("path")
+@click.argument("context_id")
+def registry_render(path: str, context_id: str) -> None:
+    """Print the rendered prompt. Fails when an input file is missing."""
+    try:
+        record = _registry.get_context_record(Path(path), context_id)
+        text = _registry.render_context(Path(path), record)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(text, nl=False)
+
+
 @registry_group.command("inspect")
 @click.argument("path")
 @click.argument("context_id")
 @click.option("--backend", default=None, help="Backend to probe. Defaults to the manifest's recorded backend.")
 def registry_inspect(path: str, context_id: str, backend: str | None) -> None:
-    """Probe cache compatibility. Recorded metadata alone is never reported as cached."""
+    """Probe cache compatibility without writing the manifest."""
     try:
         active = _registry_backend(backend) if backend else None
         report = _registry.inspect_context(Path(path), context_id, backend=active)
@@ -741,7 +758,7 @@ def registry_inspect(path: str, context_id: str, backend: str | None) -> None:
 @click.argument("context_id")
 @click.option("--backend", default=None)
 def registry_restore(path: str, context_id: str, backend: str | None) -> None:
-    """Rebuild a context from Worldgen inputs and report whether a compatible cache hit exists."""
+    """Rebuild a context from Worldgen inputs. Does not write. Missing inputs return rendered null."""
     try:
         active = _registry_backend(backend) if backend else None
         report = _registry.restore_context(Path(path), context_id, backend=active)
@@ -809,11 +826,85 @@ def registry_retire(path: str, context_id: str, backend: str | None) -> None:
     )
 
 
+@registry_group.command("extend")
+@click.argument("path")
+@click.argument("context_id")
+@click.option("--compiled-context", "compiled_context_id", default=None, help="Existing compiled Context id.")
+@click.option("--entity-id", "entity_ids", multiple=True, help="Entity id to compose (repeatable).")
+@click.option("--construct-id", "construct_ids", multiple=True, help="Semantic construct id to compose (repeatable).")
+@click.option("--note", default=None, help="Operator note stored in the manifest. Secrets are rejected.")
+@click.option("--include-world-definition", "include_world_definition", is_flag=True, default=False)
+@click.option("--no-world-definition", "no_world_definition", is_flag=True, default=False)
+@click.pass_context
+def registry_extend(
+    ctx: click.Context,
+    path: str,
+    context_id: str,
+    compiled_context_id: str | None,
+    entity_ids: tuple[str, ...],
+    construct_ids: tuple[str, ...],
+    note: str | None,
+    include_world_definition: bool,
+    no_world_definition: bool,
+) -> None:
+    """Replace a registered composition and snapshot the previous head."""
+    if include_world_definition and no_world_definition:
+        raise click.ClickException("pass only one of --include-world-definition and --no-world-definition")
+
+    def passed(name: str) -> bool:
+        return ctx.get_parameter_source(name) != click.core.ParameterSource.DEFAULT
+
+    include: bool | None = None
+    if passed("include_world_definition"):
+        include = True
+    elif passed("no_world_definition"):
+        include = False
+    try:
+        record = _registry.extend_context(
+            Path(path),
+            context_id,
+            compiled_context_id=compiled_context_id if passed("compiled_context_id") else None,
+            entity_ids=list(entity_ids) if passed("entity_ids") else None,
+            construct_ids=list(construct_ids) if passed("construct_ids") else None,
+            include_world_definition=include,
+            note=note if passed("note") else None,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(record, indent=2, sort_keys=True))
+
+
+@registry_group.command("versions")
+@click.argument("path")
+@click.argument("context_id")
+def registry_versions(path: str, context_id: str) -> None:
+    """List snapshot versions and the head for one registered context."""
+    try:
+        rows = _registry.list_versions(Path(path), context_id)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(rows, indent=2, sort_keys=True))
+
+
+@registry_group.command("refresh")
+@click.argument("path")
+@click.argument("context_id")
+@click.option("--backend", default=None, help="Backend to probe. Defaults to the manifest's recorded backend.")
+def registry_refresh(path: str, context_id: str, backend: str | None) -> None:
+    """Write the live preparation and cache fields. Does not change fingerprints."""
+    try:
+        active = _registry_backend(backend) if backend else None
+        report = _registry.refresh_context(Path(path), context_id, backend=active)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(report, indent=2, sort_keys=True))
+
+
 @registry_group.command("cache-status")
 @click.argument("path")
 @click.option("--backend", default="metadata-only", show_default=True)
 def registry_cache_status(path: str, backend: str) -> None:
-    """Live cache report for every registered context. Does not treat manifests as cache hits."""
+    """Live cache report for every registered context. Does not write manifests."""
     try:
         report = _registry.cache_status(Path(path), backend=_registry_backend(backend))
     except (FileNotFoundError, ValueError) as exc:

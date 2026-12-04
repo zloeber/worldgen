@@ -195,3 +195,15 @@ Primary references:
 - `tests/test_context_registry.py`
 - `docs/context-registry.md`
 - `docs/development/adr-0006-context-registry.md`
+
+## 2026-12-03 — Context Registry resume
+
+- `restore` returns the rendered prompt and its fingerprint when inputs still load, and `rendered: null` when they do not. `registry render` prints that prompt as text and fails if an input is missing.
+- `inspect`, `restore`, and `cache-status` no longer write. `refresh` persists preparation and cache fields and leaves fingerprints unchanged.
+- Semantic `prepare` changes and `extend` copy the previous head to `context_registry/versions/<id>/<version>.json` before replacing it. Model-only prepare updates the head in place. An unchanged prepare does not write. `schema_version` stays `1.0.0`.
+
+Primary references:
+- `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`
+- `src/worldgen/context_registry.py`, `cli.py`
+- `tests/test_context_registry.py`
+- `docs/context-registry.md`

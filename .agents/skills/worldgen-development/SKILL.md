@@ -28,7 +28,7 @@ Treat `src/worldgen/` + `tests/` as authoritative. Currently implemented:
 | Templates | `templates.py`, `bundled_templates/`, recipe `apply-template` |
 | Constructs | `constructs.py`, recipe `discover-constructs` |
 | Context compilation | `context.py`, recipe `compile-context` |
-| Context Registry | `context_registry.py`, `kv_cache.py`, `worldgen registry` (not a canonical Context; metadata-only KV backend) |
+| Context Registry | `context_registry.py`, `kv_cache.py`, `worldgen registry` (not a canonical Context; metadata-only KV backend; read-only inspect/restore; version snapshots) |
 | Typed review | `review.py`, `worldgen review accept\|reject` |
 | Recipes | `recipes.py`, `worldgen recipe …` |
 | Optional models | `models.py` (LiteLLM / Ollama); off unless configured |

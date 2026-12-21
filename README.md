@@ -42,6 +42,9 @@ This scaffold is inspired by Patternmaker concepts and adapted for Worldgen's ex
 - Source adapters:
   - ChatGPT export adapter for a directory, `conversations.json`, split `conversations-*.json` files, or a data-export zip
   - Markdown repository adapter (for Hermes-style source repositories)
+  - Kubernetes cluster adapter for `kubectl get ... -o json` output (single object, List, or a directory of JSON files); extracts nodes (Ready condition), pods and PVCs (phase), services (clusterIP), and ingresses (host + paths)
+  - Ansible facts adapter for a gathered-facts tree (`<host>/setup/facts.json`, optional `k8s/`, `nfs/`, `argocd/` tier directories); extracts hostname, distribution, kernel, vCPU count, plus embedded k8s/NFS/ArgoCD observations from captured command output
+  - ArgoCD applications adapter for `argocd app list -o json` or a directory of Application JSON; extracts sync status, health, and tracked repository@revision per app
 - Provenance-preserving observation/evidence/assertion pipeline.
 - SQLite index rebuild from canonical files (`indexes/sqlite/world.db`).
 - Two independent organizational proposal approaches:
@@ -110,6 +113,30 @@ The matching recipes are `characterize-world`, `apply-template`, `discover-const
 `worldgen registry` is a separate index of prepared model contexts (`context_registry/<id>.json`). It references compiled Contexts and other World records, fingerprints them, and records whether an inference backend currently has a reusable KV cache. The default backend stores no cache. See `docs/context-registry.md`.
 
 A ChatGPT data export can be a directory, a `conversations.json` file, split `conversations-*.json` files, or the original `.zip`. Text is kept from message parts, code, and user context. Image-only parts are skipped. Unix timestamps are stored as UTC date-times.
+
+### Infrastructure sources
+
+Worldgen ingests live infrastructure state alongside conversation and notes sources. All five source types: `chatgpt_export`, `markdown_repo`, `kubernetes_cluster`, `ansible_facts`, `argocd_applications`.
+
+```bash
+# Kubernetes: any `kubectl get <kind> -o json` output (object, List, or directory of JSON files)
+uv run worldgen ingest ./worlds/home-lab kubernetes_cluster ./cluster-dump \
+  --source-name "home-cluster" --origin "kubectl://home-cluster"
+
+# ArgoCD: `argocd app list -o json` or a directory of Application JSON files
+uv run worldgen ingest ./worlds/home-lab argocd_applications ./argocd-apps.json \
+  --source-name "argocd" --origin "argocd://home-cluster"
+
+# Ansible gathered facts: a directory tree shaped <host>/<tier>/*.json
+#   <host>/setup/facts.json   -> hostname, distribution, kernel, vcpus
+#   <host>/k8s/*.json         -> embedded kubectl JSON output (captured stdout)
+#   <host>/nfs/*.json         -> captured `showmount -e` / mount output
+#   <host>/argocd/*.json      -> captured ArgoCD JSON output
+uv run worldgen ingest ./worlds/home-lab ansible_facts ./facts \
+  --source-name "ansible-facts" --origin "ansible://home-lab"
+```
+
+Observations are extracted deterministically (no model required); `--model` can be added for interpretation. Example fixtures for each type live in `tests/fixtures/ansible_facts/` and the adapter behavior is covered by `tests/test_infra_adapters.py`.
 
 ## Packaging
 

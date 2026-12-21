@@ -36,6 +36,9 @@ dev = [
   "starlette>=0.38",
   "uvicorn>=0.30",
 ]
+docs = [
+  "mkdocs>=1.6",
+]
 
 [tool.hatch.version]
 source = "vcs"

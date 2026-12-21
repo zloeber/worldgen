@@ -28,7 +28,10 @@ def test_init_and_validate_world(tmp_path: Path) -> None:
     errors = validate_world(world_path)
     assert errors == []
     assert (world_path / "sources" / "raw").exists()
-    assert (world_path / ".gitignore").read_text(encoding="utf-8").strip() == "sources/raw/"
+    gitignore = (world_path / ".gitignore").read_text(encoding="utf-8")
+    assert "sources/raw/" in gitignore
+    assert "entities/" in gitignore
+    assert (world_path / "rebuild.sh").exists()
 
 
 def test_ingestion_is_repeatable_and_idempotent(tmp_path: Path) -> None:

@@ -237,3 +237,9 @@ Primary references:
 - `src/worldgen/navigation/`
 - `tests/test_navigation.py`
 
+
+## 2026-12-21 — World rebuild convention scaffold
+
+- `init_world` now scaffolds the "track what is not idempotently regenerable" contract: a convention `.gitignore` that keeps `sources/raw/` tracked while ignoring the regenerable corpus (entities, observations, assertions, evidence, relationships, indexes, contexts, proposals), plus an executable `rebuild.sh`.
+- `rebuild.sh` snapshots source manifests, wipes the corpus + manifests + ingest log (ingest is idempotent by content hash, so manifests must go for re-ingest to happen), re-ingests every raw source under `sources/raw/<source_id>/` deterministically using the manifest's recorded source_type/display_name/origin, rebuilds the index, and validates. Worlds with live exports fill in the `--refresh` hook.
+- Implementation: `src/worldgen/scaffold.py`; tests: `tests/test_scaffold.py` (includes an end-to-end run of the generated script). The committed demo World gained `examples/demo-world/rebuild.sh` via `task demo:rebuild`.

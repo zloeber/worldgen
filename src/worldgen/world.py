@@ -4,6 +4,7 @@ from pathlib import Path
 
 from .contracts import CONTRACT_VERSION
 from .recipes import ensure_recipe_catalog
+from .scaffold import scaffold_world
 from .utils import stable_id, utc_now, write_json
 
 WORLD_DIRS = [
@@ -43,6 +44,6 @@ def init_world(path: Path, name: str, description: str) -> Path:
     )
 
     (path / "sources" / "ingest-log.jsonl").touch(exist_ok=True)
-    (path / ".gitignore").write_text("sources/raw/\n", encoding="utf-8")
+    scaffold_world(path)
     ensure_recipe_catalog(path)
     return path

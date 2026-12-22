@@ -1,203 +1,118 @@
 # Worldgen
 
-Milestone 1 now includes a functioning local-first prototype that can initialize a World Package, ingest synthetic sources, preserve provenance, extract candidate knowledge, build a deterministic SQLite index, and generate emergent organizational proposals.
+**A local-first world model for agents and humans — your environment, reconciled into one inspectable corpus.**
 
-## Core docs
+Worldgen turns the scattered artifacts of your working life — ChatGPT exports, Markdown repositories, Kubernetes clusters, Ansible facts, ArgoCD applications — into a persistent **World Package**: a filesystem-native, provenance-tracked model of an environment that agents can query and humans can audit. No SaaS, no vector-database lock-in, no black box. Just versioned JSON and JSONL you own, indexable with SQLite, browsable in a local web UI, and portable between machines and runtimes.
 
-- `docs/charter.md`
-- `docs/architecture/personal-world-poc.md`
-- `docs/development/adr-0001-world-foundation-decisions.md`
-- `docs/development/adr-0002-development-context-scaffold.md`
-- `docs/development/adr-0004-ci-and-semantic-release.md`
-- `docs/development/adr-0005-characterization-constructs-and-context-contracts.md`
-- `docs/data-contract-v1.md`
-- `docs/world-development-recipes.md`
-- `docs/characterization-and-context.md` (characterize, templates, constructs, context compilation)
-- `docs/context-registry.md`
-- `docs/navigation.md` (addresses, traversal, sessions; ADR 0007)
-- `docs/examples/agent-prompts.md` (copy-paste prompts for agents operating Worlds / consuming Contexts)
-- `docs/world-explorer.md` (local World Explorer UI: `worldgen explore-ui`)
-- `docs/superpowers/specs/2026-11-29-world-explorer-design.md` (World Explorer UI design)
+## Why Worldgen
 
-## Development orientation
+Most knowledge tooling forces a choice: a rigid ontology you design up front, or an embedding soup you can't explain. Worldgen takes a third path:
 
-Local checks before push: `task setup` (once) then `task prepush` (lint + tests). Git and Cursor hooks enforce this.
+- **Ontology-light, not ontology-less.** Start with minimal universal primitives — Sources, Observations, Entities, Relationships, Assertions, Evidence, Contexts, Proposals — and let useful structure emerge from the data itself.
+- **Evidence before assertion.** Every claim carries its origin. The system can tell you what it knows, why it believes it, what remains uncertain, and how its understanding changed.
+- **Human-governed acceptance.** Ingestion produces *candidates*. Nothing becomes accepted knowledge until you run `worldgen review accept`. Agents never silently promote their own assumptions into facts.
+- **Deterministic where possible.** Ingestion, indexing, and Context compilation are reproducible from source bytes alone. LLM interpretation is optional, offline-capable (Ollama, any LiteLLM provider), and never required.
+- **Filesystem-native.** The canonical form is human-readable JSON/YAML/JSONL in a directory tree. Git-friendly, rebuildable via a generated `rebuild.sh`, independent of any vendor, database, or agent runtime.
 
-Worldgen now includes a lightweight repository-native development scaffold:
+## Scope
 
-- Root entrypoint: `AGENTS.md`
-- Project router: `.pattern/ROUTER.md`
-- Focused context and decision index: `.pattern/context/`
-- Evidence-backed patterns: `.pattern/patterns/`
-- Development continuity: `.pattern/continuity/`
-- Skills: `.agents/skills/worldgen-development/SKILL.md` (repo development), `.agents/skills/worldgen-operate/SKILL.md` (operate a World / agent Contexts)
+Worldgen is deliberately narrow:
 
-This scaffold is inspired by Patternmaker concepts and adapted for Worldgen's existing architecture without introducing external runtime dependencies.
-
-## Implementation highlights
-
-- Canonical, versioned JSON contract for: World, Source, Observation, Entity, Relationship, Assertion, Evidence, Context, Proposal.
-- World package initializer with local raw-source gitignore defaults.
-- Idempotent ingestion with source content hashing and deterministic IDs.
-- Source adapters:
-  - ChatGPT export adapter for a directory, `conversations.json`, split `conversations-*.json` files, or a data-export zip
-  - Markdown repository adapter (for Hermes-style source repositories)
-  - Kubernetes cluster adapter for `kubectl get ... -o json` output (single object, List, or a directory of JSON files); extracts nodes (Ready condition), pods and PVCs (phase), services (clusterIP), and ingresses (host + paths)
-  - Ansible facts adapter for a gathered-facts tree (`<host>/setup/facts.json`, optional `k8s/`, `nfs/`, `argocd/` tier directories); extracts hostname, distribution, kernel, vCPU count, plus embedded k8s/NFS/ArgoCD observations from captured command output
-  - ArgoCD applications adapter for `argocd app list -o json` or a directory of Application JSON; extracts sync status, health, and tracked repository@revision per app
-- Provenance-preserving observation/evidence/assertion pipeline.
-- SQLite index rebuild from canonical files (`indexes/sqlite/world.db`).
-- Two independent organizational proposal approaches:
-  - token-frequency conceptual domains
-  - relationship connected components
-- Click CLI commands for init, ingest, validate, index, propose, explore, explore-ui, review, characterize, template, constructs, context, registry, and navigate.
-- Optional LiteLLM interpretation during ingest, including an Ollama server on the network. Ingestion stays deterministic when no model is configured.
-- First-class filesystem-native recipe definitions and execution history (`recipes/definitions`, `recipes/executions`).
-- Recipe CLI for discovery, composition, execution, and history inspection.
-- World characterization (`world.json` `definition`), optional templates, semantic construct discovery, typed proposal accept/reject, and deterministic purpose-driven Context compilation for agents. See `docs/characterization-and-context.md` and `docs/examples/agent-prompts.md`.
-- World Explorer local web UI (`worldgen explore-ui`, optional `explorer` extra): browse knowledge, bounded graph neighborhoods, constructs, sources, proposals (accept/reject), Contexts (compile), read-only navigation, and read-only recipe history. See `docs/world-explorer.md` and `docs/navigation.md`.
-
-## Quickstart
-
-Open the checked-in demo World (synthetic home lab) in the Explorer with no build step:
-
-```bash
-uv sync --extra explorer
-task explore-ui WORLD=examples/demo-world OPEN=1
-```
-
-Regenerate it from the fixture with `task demo:rebuild`. `task demo:check` fails if it drifts.
-
-To build your own World from scratch:
-
-```bash
-uv sync
-uv run worldgen init ./demo-world --name "Demo World" --description "Synthetic demo"
-uv run worldgen ingest ./demo-world chatgpt_export ./tests/fixtures/chatgpt_export --source-name "chatgpt fixture" --origin "fixture://chatgpt"
-uv run worldgen ingest ./demo-world markdown_repo ./tests/fixtures/hermes_repo --source-name "hermes fixture" --origin "fixture://hermes"
-uv run worldgen validate ./demo-world
-uv run worldgen index ./demo-world
-uv run worldgen propose ./demo-world
-uv run worldgen explore ./demo-world summary
-uv run worldgen explore ./demo-world assertions
-uv run worldgen explore ./demo-world proposals
-uv sync --extra explorer && uv run worldgen explore-ui ./demo-world --open   # local web UI
-uv run worldgen review ./demo-world conflicts
-uv run worldgen recipe list ./demo-world
-uv run worldgen recipe compose ./demo-world discover-domains
-uv run worldgen recipe run ./demo-world seed-foundation --inputs-json '{"perspective":"personal","purpose":"Build a traceable world","boundaries":["fixtures"],"principles":["evidence always"],"discovery_agenda":["ingest and reconcile"]}'
-uv run worldgen recipe run ./demo-world ingest-source --inputs-json '{"source_type":"chatgpt_export","source_name":"chatgpt fixture","source_path":"./tests/fixtures/chatgpt_export","origin":"fixture://chatgpt"}'
-uv run worldgen recipe history ./demo-world
-```
-
-### Characterize, discover constructs, and compile context
-
-Characterization, template applications, and constructs are proposals. Nothing is accepted until you run `review accept`.
-
-```bash
-uv run worldgen characterize ./demo-world --answers-json ./answers.json
-uv run worldgen review accept ./demo-world <proposal-id>
-uv run worldgen definition show ./demo-world
-uv run worldgen template list ./demo-world
-uv run worldgen template apply ./demo-world home-infrastructure
-uv run worldgen review accept ./demo-world <template-proposal-id>
-uv run worldgen constructs discover ./demo-world
-uv run worldgen constructs list ./demo-world --status proposed
-uv run worldgen review accept ./demo-world <construct-id>
-uv run worldgen context compile ./demo-world "Plex is down: restore media from the NAS backup"
-uv run worldgen context show ./demo-world <context-id> --format markdown
-```
-
-The matching recipes are `characterize-world`, `apply-template`, `discover-constructs`, and `compile-context`. The offline home-infrastructure fixture and end-to-end test are `tests/home_infra.py` and `tests/test_home_infra_e2e.py`.
-
-`worldgen registry` is a separate index of prepared model contexts (`context_registry/<id>.json`). It references compiled Contexts and other World records, fingerprints them, and records whether an inference backend currently has a reusable KV cache. The default backend stores no cache. See `docs/context-registry.md`.
-
-A ChatGPT data export can be a directory, a `conversations.json` file, split `conversations-*.json` files, or the original `.zip`. Text is kept from message parts, code, and user context. Image-only parts are skipped. Unix timestamps are stored as UTC date-times.
-
-### Infrastructure sources
-
-Worldgen ingests live infrastructure state alongside conversation and notes sources. All five source types: `chatgpt_export`, `markdown_repo`, `kubernetes_cluster`, `ansible_facts`, `argocd_applications`.
-
-```bash
-# Kubernetes: any `kubectl get <kind> -o json` output (object, List, or directory of JSON files)
-uv run worldgen ingest ./worlds/home-lab kubernetes_cluster ./cluster-dump \
-  --source-name "home-cluster" --origin "kubectl://home-cluster"
-
-# ArgoCD: `argocd app list -o json` or a directory of Application JSON files
-uv run worldgen ingest ./worlds/home-lab argocd_applications ./argocd-apps.json \
-  --source-name "argocd" --origin "argocd://home-cluster"
-
-# Ansible gathered facts: a directory tree shaped <host>/<tier>/*.json
-#   <host>/setup/facts.json   -> hostname, distribution, kernel, vcpus
-#   <host>/k8s/*.json         -> embedded kubectl JSON output (captured stdout)
-#   <host>/nfs/*.json         -> captured `showmount -e` / mount output
-#   <host>/argocd/*.json      -> captured ArgoCD JSON output
-uv run worldgen ingest ./worlds/home-lab ansible_facts ./facts \
-  --source-name "ansible-facts" --origin "ansible://home-lab"
-```
-
-Observations are extracted deterministically (no model required); `--model` can be added for interpretation. Example fixtures for each type live in `tests/fixtures/ansible_facts/` and the adapter behavior is covered by `tests/test_infra_adapters.py`.
-
-## Packaging
-
-```bash
-uv sync
-uv build
-```
-
-`uv build` writes an sdist and wheel under `dist/`. The package version comes from git tags via hatch-vcs. A tagged commit builds as that version, and later commits build as the next development version. If git metadata is unavailable, the version falls back to `0.1.0`. The `worldgen` console script points at the Click command group.
-
-## CI and releases
-
-GitHub Actions runs unit tests, ruff, pip-audit, bandit, and `uv build` on pushes and pull requests. Pushes to `main` read commit subjects and create a semver tag when one of these prefixes is present:
-
-| Subject prefix | Version bump |
+| It is | It is not |
 | --- | --- |
-| `feat!:`, `fix!:`, or `BREAKING CHANGE` | major |
-| `feat:` or `feat(scope):` | minor |
-| `fix:`, `refactor:`, `perf:`, with an optional scope | patch |
+| An ingestion + reconciliation pipeline for environments you control | A hosted knowledge service |
+| A canonical record format with provenance (World, Source, Observation, Entity, Relationship, Assertion, Evidence, Context, Proposal) | A vector store or embedding database |
+| Deterministic indexing (SQLite rebuild from canonical files) | An agent framework or orchestration runtime |
+| Purpose-driven Context compilation for feeding agents | A chat UI or RAG endpoint |
+| Local governance: proposals, review, conflict detection | A multi-tenant or collaborative server |
 
-Other subjects, including `docs:`, `ci:`, and `chore:`, do not publish a release. A tag push builds the distributions, publishes them to TestPyPI and PyPI, and attaches them to the GitHub release. Publishing expects the `testpypi` and `production` GitHub environments with PyPI trusted publishing. Set `PAT_TOKEN` so the tag push can start that publish workflow.
+Source adapters today:
 
-```bash
-uv run pytest
-uv run ruff check src/worldgen tests
-uv run ruff format --check src/worldgen tests
-uv run pip-audit
-uv run bandit -r src/worldgen -ll -c pyproject.toml
-```
+- `chatgpt_export` — a directory, `conversations.json`, split `conversations-*.json` files, or the original `.zip` data export
+- `markdown_repo` — a Markdown repository (for Hermes-style source repositories)
+- `kubernetes_cluster` — any `kubectl get <kind> -o json` output (single object, List, or a directory of JSON files); extracts nodes (Ready condition), pods and PVCs (phase), services (clusterIP), and ingresses (host + paths)
+- `ansible_facts` — a gathered-facts tree (`<host>/setup/facts.json`, optional `k8s/`, `nfs/`, `argocd/` tier directories); extracts hostname, distribution, kernel, vCPU count, plus embedded k8s/NFS/ArgoCD observations from captured command output
+- `argocd_applications` — `argocd app list -o json` or a directory of Application JSON; extracts sync status, health, and tracked repository@revision per app
 
-## Optional model interpretation
-
-Parsing a ChatGPT export does not require a model. To ask LiteLLM for additional candidate entities and assertions, pass a model and, when needed, the server URL. For Ollama on another machine:
+The adapter interface is open; new sources are adapters, not plugins.
 
 ```bash
-uv run worldgen ingest ./demo-world chatgpt_export ./chatgpt-export.zip \
-  --source-name "ChatGPT export" \
-  --origin "export://chatgpt" \
-  --model ollama/llama3.1 \
-  --model-api-base http://192.168.1.20:11434
+# Live infrastructure state, ingested deterministically (no model required)
+worldgen ingest ./my-world kubernetes_cluster ./cluster-dump --source-name "home-cluster" --origin "kubectl://home-cluster"
+worldgen ingest ./my-world argocd_applications ./argocd-apps.json --source-name "argocd" --origin "argocd://home-cluster"
+worldgen ingest ./my-world ansible_facts ./facts --source-name "ansible-facts" --origin "ansible://home-lab"
 ```
 
-`WORLDGEN_MODEL` and `WORLDGEN_MODEL_API_BASE` provide the same values. When the API base flag is omitted, `OLLAMA_API_BASE` is used. Interpretations are stored as candidate or conflicting assertions with `interpretation_level` set to `interpretation`. They are not accepted automatically. The same model and server are not called again while the source bytes are unchanged.
+## Fast install
 
-## Testing
-
-The test suite uses synthetic fixtures only:
+Requires Python ≥ 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv run pytest
+uv tool install worldgen        # CLI on your PATH
+# or, from a clone:
+uv sync
 ```
 
-Coverage includes:
+Build your first World in under a minute:
 
-- Duplicate entity detection
-- Alias handling
-- Cross-source identity reconciliation
-- Conflicting assertions
-- Provenance preservation
-- Repeated ingestion and idempotence
-- Index rebuilding
-- Organizational proposal generation
-- Validation of malformed records
-- Characterization, templates, constructs, and context compilation, including an offline home-infrastructure end-to-end workflow
+```bash
+worldgen init ./my-world --name "My World" --description "Everything I know about my home lab"
+worldgen ingest ./my-world chatgpt_export ./chatgpt-export.zip --source-name "ChatGPT" --origin "export://chatgpt"
+worldgen ingest ./my-world markdown_repo ./my-notes --source-name "notes" --origin "file://notes"
+worldgen validate ./my-world
+worldgen index ./my-world
+worldgen propose ./my-world
+worldgen explore ./my-world summary
+```
+
+Want a browser? The World Explorer is an optional extra:
+
+```bash
+uv tool install 'worldgen[explorer]'
+worldgen explore-ui ./my-world --open
+```
+
+Already have a World Package? The generated `rebuild.sh` inside it wipes the regenerable corpus and re-ingests every tracked raw source deterministically — clone the repo, pull, and run it.
+
+## The core loop
+
+```
+init → ingest sources → validate → index → propose → review accept → compile contexts
+```
+
+1. **Init** scaffolds a World Package with a convention `.gitignore` and `rebuild.sh`.
+2. **Ingest** adapters parse sources into Observations with provenance; entity extraction and conflict detection run deterministically. An optional `--model` flag adds LiteLLM interpretation (candidate assertions only).
+3. **Validate** checks every record against the versioned data contract.
+4. **Index** rebuilds `indexes/sqlite/world.db` from canonical files — the index is derived, never canonical.
+5. **Propose** generates organizational proposals (conceptual domains, connected components). Characterization, templates, and constructs are proposals too.
+6. **Review** is governance: `worldgen review accept|reject` is the only path to accepted knowledge.
+7. **Compile** assembles purpose-driven **Contexts** — bounded, evidence-backed prompt material for agents — and the Context Registry prepares, versions, and resumes them.
+
+## Documentation
+
+Full site: **https://zloeber.github.io/worldgen/**
+
+- [Charter](docs/charter.md) — mission, philosophy, scope
+- [Architecture](docs/architecture/personal-world-poc.md) — the Personal World prototype
+- [Data contract v1](docs/data-contract-v1.md) — canonical record schema
+- [Recipes](docs/world-development-recipes.md) — filesystem-native world operations
+- [Characterization & Context](docs/characterization-and-context.md) — definitions, templates, constructs, compilation
+- [Navigation](docs/navigation.md) — addressing and walking a World by address (ADR 0007)
+- [Context Registry](docs/context-registry.md) — prepared model contexts (ADR 0006)
+- [World Explorer](docs/world-explorer.md) — local web UI
+- [Agent prompts](docs/examples/agent-prompts.md) — copy-paste prompts for agents operating Worlds
+- [Infrastructure sources](docs/examples/infrastructure-sources.md) — kubernetes, ansible_facts, argocd ingest detail
+- [ADRs](docs/development/) — foundation decisions, development scaffold, CI/release, registry, navigation
+
+## Development
+
+```bash
+task setup       # once: toolchain via mise + git pre-push hook
+task prepush     # lint + tests + demo drift check (required before push)
+```
+
+CI runs unit tests, ruff, pip-audit, bandit, and `uv build` on every push and PR. Pushes to `main` cut semver tags from commit-subject prefixes and publish to PyPI via trusted publishing.
+
+## License
+
+See repository for licensing terms.

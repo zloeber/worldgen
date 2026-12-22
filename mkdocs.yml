@@ -23,6 +23,7 @@ nav:
   - World Explorer: world-explorer.md
   - Agent Prompts: examples/agent-prompts.md
   - Sources: examples/sources.md
+  - Narrative Universe Engine: development/exploration-narrative-universe-engine.md
   - ADRs:
       - 0001 World Foundation: development/adr-0001-world-foundation-decisions.md
       - 0002 Development Scaffold: development/adr-0002-development-context-scaffold.md

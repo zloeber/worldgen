@@ -33,7 +33,6 @@ tasks:
         for relpath in [
             'README.md',
             'docs/charter.md',
-            'docs/architecture/personal-world-poc.md',
             'docs/data-contract-v1.md',
             'docs/development/adr-0001-world-foundation-decisions.md',
         ]:

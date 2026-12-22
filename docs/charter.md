@@ -219,30 +219,18 @@ Support reviewable changes, provenance, and version history.
 
 Worldgen must support multiple independent information sources.
 
-Initial sources for the Personal World POC:
+### Current source adapters
 
-### ChatGPT
-An exported archive of conversations and accumulated user context.
+- **ChatGPT export** — exported conversation archives (directory, JSON, or zip)
+- **Markdown repositories** — docs, notes, and knowledge bases
+- **Kubernetes clusters** — `kubectl get ... -o json` snapshots
+- **Ansible facts** — gathered-facts trees
+- **ArgoCD applications** — Application resource JSON
 
-### Other AI systems
-Conversation exports from other assistants and systems.
-
-### Hermes
-An existing personal Hermes agent and its associated umbrella-style repository.
-
-This repository already contains structured information about:
-- Projects.
-- Ideas.
-- Relationships.
-- Working practices.
-- Technical environments.
-- Decisions.
-- Ongoing initiatives.
-
-Treat it as an independent knowledge source, not as the canonical definition of the World.
+See `docs/examples/sources.md` for ingest detail and how to add new adapters.
 
 ### Future sources
-- Markdown and YAML repositories.
+- Conversation exports from other AI systems.
 - Git repositories.
 - MemPalace.
 - APIs.
@@ -384,61 +372,7 @@ Use models for:
 
 Avoid introducing distributed databases, complex orchestration platforms, or elaborate infrastructure prematurely.
 
-## 11. The Initial Proof of Concept
-
-The first milestone is a Personal World developed from multiple existing sources.
-
-The POC should demonstrate that Worldgen can develop a coherent and useful representation of a person from independently maintained sources.
-
-### Initial experiment
-
-1. Initialize an empty Personal World.
-2. Import a ChatGPT export.
-3. Import the Hermes umbrella repository.
-4. Import at least one additional AI conversation export.
-5. Preserve all source material and provenance.
-6. Extract candidate entities, assertions, relationships, and concepts.
-7. Discover potential conceptual clusters and organizational structures.
-8. Identify duplicate entities and conflicting assertions.
-9. Generate candidate top-level organizational structures.
-10. Present the proposals for inspection.
-11. Allow reviewed changes to be committed into the canonical World.
-12. Compile useful contexts from the resulting World.
-
-### Questions the POC must answer
-
-- What projects am I developing?
-- What ideas connect those projects?
-- How have my ideas and decisions evolved?
-- Which people are connected to which initiatives?
-- What do different systems know about me?
-- Where do my sources disagree?
-- What information exists in one source but not another?
-- What recurring preferences and principles can be supported by evidence?
-- What are the natural conceptual domains of this world?
-- How should the world organize itself?
-- What information is missing?
-- Can the system explain why it believes something?
-
-### Special experiment: Emergent root structure
-
-Make the discovery of top-level organizational structure an explicit POC objective.
-
-Compare independently generated organizational proposals.
-
-Explore whether multiple agents can discover similar conceptual boundaries from the same source material.
-
-Measure:
-- Stability of proposed domains.
-- Degree of overlap.
-- Missing concepts.
-- Classification ambiguity.
-- Structural changes as new sources arrive.
-- Whether the resulting organization improves retrieval and context compilation.
-
-Do not optimize for a predetermined folder hierarchy.
-
-## 12. Development Methodology
+## 11. Development Methodology
 
 Build incrementally and validate assumptions through working experiments.
 
@@ -469,7 +403,7 @@ Maintain a development journal containing:
 
 Use Git as the primary development history and collaboration mechanism.
 
-## 13. Non-Goals
+## 12. Non-Goals
 
 The initial project is not intended to become:
 - A general-purpose autonomous agent.
@@ -484,9 +418,9 @@ The initial project is not intended to become:
 
 Keep the focus on the persistent representation and its development process.
 
-## 14. Success Criteria
+## 13. Success Criteria
 
-The POC is successful if:
+Worldgen is successful if:
 
 1. Multiple independent sources can be ingested without losing provenance.
 2. The system can identify and reconcile entities across sources.
@@ -502,7 +436,7 @@ The most important test:
 
 Can an agent progressively develop a useful model of an unfamiliar environment without first being told how that environment should be organized?
 
-## 15. Instructions to the Development Agent
+## 14. Instructions to the Development Agent
 
 Act as a pragmatic architectural collaborator and implementation partner.
 
@@ -523,6 +457,6 @@ Do not silently expand scope.
 
 Do not confuse a compelling architecture diagram with a working system.
 
-Prioritize a functioning, inspectable Personal World POC over speculative future capabilities.
+Prioritize a functioning, inspectable World over speculative future capabilities.
 
 The objective is to discover how a World develops, not to build an elaborate system that assumes we already know.

@@ -13,6 +13,9 @@ concurrency:
 
 permissions:
   contents: write
+  # actions: write is required for the explicit `gh workflow run` dispatch
+  # of the Publish workflow (workflow_dispatch API returns 403 without it).
+  actions: write
 
 jobs:
   semantic-release:

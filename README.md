@@ -93,7 +93,6 @@ init → ingest sources → validate → index → propose → review accept →
 Full site: **https://zloeber.github.io/worldgen/**
 
 - [Charter](docs/charter.md) — mission, philosophy, scope
-- [Architecture](docs/architecture/personal-world-poc.md) — the Personal World prototype
 - [Data contract v1](docs/data-contract-v1.md) — canonical record schema
 - [Recipes](docs/world-development-recipes.md) — filesystem-native world operations
 - [Characterization & Context](docs/characterization-and-context.md) — definitions, templates, constructs, compilation
@@ -101,7 +100,7 @@ Full site: **https://zloeber.github.io/worldgen/**
 - [Context Registry](docs/context-registry.md) — prepared model contexts (ADR 0006)
 - [World Explorer](docs/world-explorer.md) — local web UI
 - [Agent prompts](docs/examples/agent-prompts.md) — copy-paste prompts for agents operating Worlds
-- [Infrastructure sources](docs/examples/infrastructure-sources.md) — kubernetes, ansible_facts, argocd ingest detail
+- [Sources](docs/examples/sources.md) — all source types: ChatGPT exports, markdown repos, infrastructure, and adding new adapters
 - [ADRs](docs/development/) — foundation decisions, development scaffold, CI/release, registry, navigation
 
 ## Development

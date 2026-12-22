@@ -8,6 +8,7 @@ Worldgen builds a **local-first, filesystem-native** world model with determinis
 | --- | --- |
 | Change Worldgen itself (`src/`, tests, contracts, CI) | `.agents/skills/worldgen-development/SKILL.md` |
 | Operate a World / compile Contexts / agent handoff | `.agents/skills/worldgen-operate/SKILL.md` |
+| Add a new source type adapter | `.agents/skills/worldgen-add-source/SKILL.md` |
 | Copy-paste agent prompts | `docs/examples/agent-prompts.md` |
 
 ## Before any repository change

@@ -34,7 +34,7 @@ Source adapters today:
 - `ansible_facts` — a gathered-facts tree (`<host>/setup/facts.json`, optional `k8s/`, `nfs/`, `argocd/` tier directories); extracts hostname, distribution, kernel, vCPU count, plus embedded k8s/NFS/ArgoCD observations from captured command output
 - `argocd_applications` — `argocd app list -o json` or a directory of Application JSON; extracts sync status, health, and tracked repository@revision per app
 
-The adapter interface is open; new sources are adapters, not plugins. See [Infrastructure sources](examples/infrastructure-sources.md) for ingest detail.
+The adapter interface is open; new sources are adapters, not plugins. See [Sources](examples/sources.md) for the full guide: all source types, ChatGPT export instructions, infrastructure ingest, and how to add new source adapters.
 
 ## Fast install
 
@@ -84,7 +84,6 @@ init → ingest sources → validate → index → propose → review accept →
 ## Documentation
 
 - [Charter](charter.md) — mission, philosophy, scope
-- [Architecture](architecture/personal-world-poc.md) — the Personal World prototype
 - [Data contract v1](data-contract-v1.md) — canonical record schema
 - [Recipes](world-development-recipes.md) — filesystem-native world operations
 - [Characterization & Context](characterization-and-context.md) — definitions, templates, constructs, compilation
@@ -92,7 +91,7 @@ init → ingest sources → validate → index → propose → review accept →
 - [Context Registry](context-registry.md) — prepared model contexts (ADR 0006)
 - [World Explorer](world-explorer.md) — local web UI
 - [Agent prompts](examples/agent-prompts.md) — copy-paste prompts for agents operating Worlds
-- [Infrastructure sources](examples/infrastructure-sources.md) — kubernetes, ansible_facts, argocd ingest detail
+- [Sources](examples/sources.md) — all source types: ChatGPT exports, markdown repos, infrastructure, and adding new adapters
 - [ADRs](development/adr-0001-world-foundation-decisions.md) — foundation decisions, development scaffold, CI/release, registry, navigation
 
 ## Development

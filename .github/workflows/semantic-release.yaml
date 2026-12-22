@@ -68,15 +68,18 @@ jobs:
         run: |
           set -euo pipefail
           git tag -a "$TAG" -m "Release $TAG"
-          REPO_URL="https://github.com/${GITHUB_REPOSITORY}.git"
           # Push with the PAT when available: pushes made with the default
           # GITHUB_TOKEN do not fire the tag-created event that starts the
           # Publish workflow (GitHub's recursive-trigger guard). Fall back to
           # the default token so a missing/invalid PAT never blocks a release.
           if [[ -n "${REL_PAT:-}" ]]; then
-            AUTH_B64=$(printf 'x-access-token:%s' "$REL_PAT" | base64 -w0)
-            if git -c "http.${REPO_URL}/.extraheader=AUTHORIZATION: basic ${AUTH_B64}" \
-                 push "$REPO_URL" "$TAG"; then
+            # Token-in-URL form: the checkout step already set an
+            # http.<url>.extraheader for the default token on this same URL,
+            # and a second Authorization header makes GitHub reject the push
+            # with "Duplicate header" (400). Embedding credentials in the URL
+            # avoids the collision.
+            AUTH_URL="https://x-access-token:${REL_PAT}@github.com/${GITHUB_REPOSITORY}.git"
+            if git push "$AUTH_URL" "$TAG" 2>/dev/null; then
               echo "Created and pushed tag $TAG with PAT; Publish workflow will trigger"
               exit 0
             fi

@@ -22,6 +22,8 @@ Milestone 1 implementation baseline is active. Registered contexts can be render
 
 ## Recently completed work
 
+- Exploration report `docs/development/exploration-graph-aware-world-engine.md` (branch `docs/graph-aware-world-engine`, PR #43): graph-aware world engine direction per the 2026-12-22 Zach+Forge mission brief. Proposes a `GraphBackend` seam (filesystem+SQLite default, LadybugDB optional — Kuzu excluded as archived), participant epistemics (`knows`/`believes` overlay separating world truth from character knowledge), `traverse --participant` + context-package mode for bounded agent context, and The Last Observatory PoC. Builds on the shipped story records (PR #42) and downstream storygen (Salt Marsh).
+
 - Registered contexts can be resumed and versioned: `restore` and `render` return the prompt, semantic changes and `extend` snapshot the previous head, and inspect/restore/cache-status do not write. `refresh` persists cache fields. See `docs/context-registry.md`.
 - Added light/dark mode to the World Explorer: OS preference by default, header toggle persisted in `localStorage`, palettes as CSS variables, content-hashed asset URLs. See `docs/world-explorer.md`.
 - Added a checked-in, deterministic demo World at `examples/demo-world/` built from the home-lab fixture by `scripts/build_demo_world.py`. `task demo:rebuild` regenerates it and `task demo:check` (also in `task prepush`) fails on drift. `WORLDGEN_FIXED_TIME` pins `utc_now()` for reproducible builds.

@@ -22,6 +22,7 @@ from ..context_registry import (
     inspect_context,
     prepare_context,
 )
+from ..graph import FilesystemGraph, GraphBackend, SqliteGraph, open_graph  # noqa: F401
 from ..utils import normalize_text, stable_id, utc_now
 from .address import RESOLVED, UNRESOLVED, AddressError, format_address, resolve_address
 from .catalog import Catalog, load_catalog, load_registry, names_for
@@ -166,6 +167,7 @@ def traverse(
     limit: int = 30,
     include_co_occurrence: bool = False,
     catalog: Catalog | None = None,
+    graph: Any | None = None,
 ) -> dict[str, Any]:
     catalog = catalog or load_catalog(world_path)
     if direction not in {"undirected", "outgoing", "incoming"}:
@@ -195,7 +197,7 @@ def traverse(
     blocked = set(exclude or [])
     classes = {normalize_text(item) for item in entity_classes} if entity_classes else None
     class_index = _entity_classes(catalog) if classes else {}
-    adjacency = _adjacency(catalog)
+    adjacency = _adjacency(catalog, graph)
     paths: list[dict[str, Any]] = []
     excluded: list[dict[str, Any]] = []
     discovered: set[str] = set(seeds)
@@ -958,25 +960,16 @@ def _tokens(text: str) -> set[str]:
     return found
 
 
-def _adjacency(catalog: Catalog) -> dict[str, list[dict[str, Any]]]:
-    graph: dict[str, list[dict[str, Any]]] = {}
-    for record in sorted(catalog.of_kind("Relationship").values(), key=lambda item: item["id"]):
-        if record.get("status") in {"superseded", "archived"}:
-            continue
-        start, end = record.get("from_entity_id"), record.get("to_entity_id")
-        if start not in catalog.of_kind("Entity") or end not in catalog.of_kind("Entity") or start == end:
-            continue
-        evidence = [item for item in record.get("evidence_ids") or [] if item in catalog.of_kind("Evidence")]
-        base = {
-            "relationship_id": record["id"],
-            "relationship_type": record.get("relationship_type"),
-            "basis": record.get("relationship_basis"),
-            "status": record.get("status"),
-            "evidence_ids": evidence,
-        }
-        graph.setdefault(start, []).append({**base, "other": end, "followed": "forward"})
-        graph.setdefault(end, []).append({**base, "other": start, "followed": "reverse"})
-    return graph
+def _adjacency(catalog: Catalog, graph: Any | None = None) -> dict[str, list[dict[str, Any]]]:
+    """Traversal adjacency for a catalog, via the graph abstraction.
+
+    ``graph`` defaults to a ``FilesystemGraph`` built from the catalog; pass a
+    ``SqliteGraph`` (or any ``GraphBackend``) to source adjacency from the
+    rebuilt index instead. Both produce identical edge dicts.
+    """
+    if graph is None:
+        graph = FilesystemGraph(catalog)
+    return graph.adjacency()
 
 
 def _edge_reason(

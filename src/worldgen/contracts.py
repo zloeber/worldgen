@@ -72,6 +72,9 @@ KIND_REQUIRED_FIELDS: dict[str, set[str]] = {
         "observed_at",
     },
     "Context": {"id", "kind", "contract_version", "created_at", "status", "title", "entity_ids", "assertion_ids"},
+    "Story": {"id", "kind", "contract_version", "created_at", "status", "title", "premise"},
+    "Passage": {"id", "kind", "contract_version", "story_id", "status", "title", "body_markdown"},
+    "Playthrough": {"id", "kind", "contract_version", "story_id", "personality", "events"},
     "Proposal": {
         "id",
         "kind",
@@ -203,6 +206,58 @@ def _check_referential_integrity(records_by_id: dict[str, dict], path: Path) -> 
                 errors.append(
                     ValidationError(
                         path=path, message=f"observation {record.get('id')} references missing source_id: {source_id!r}"
+                    )
+                )
+        elif kind == "Story":
+            for entity_id in record.get("world_entity_ids", []):
+                if entity_id not in records_by_id:
+                    errors.append(
+                        ValidationError(
+                            path=path,
+                            message=f"story {record.get('id')} references missing world_entity_id: {entity_id!r}",
+                        )
+                    )
+        elif kind == "Passage":
+            story_id = record.get("story_id")
+            if story_id not in records_by_id:
+                errors.append(
+                    ValidationError(
+                        path=path, message=f"passage {record.get('id')} references missing story_id: {story_id!r}"
+                    )
+                )
+            for ref in record.get("world_refs", []):
+                if ref not in records_by_id:
+                    errors.append(
+                        ValidationError(
+                            path=path, message=f"passage {record.get('id')} references missing world_ref: {ref!r}"
+                        )
+                    )
+            for evidence_id in record.get("evidence_ids", []):
+                if evidence_id not in records_by_id:
+                    errors.append(
+                        ValidationError(
+                            path=path,
+                            message=f"passage {record.get('id')} references missing evidence_id: {evidence_id!r}",
+                        )
+                    )
+            for choice in record.get("choices", []):
+                for ref in choice.get("world_refs", []):
+                    if ref not in records_by_id:
+                        errors.append(
+                            ValidationError(
+                                path=path,
+                                message=(
+                                    f"passage {record.get('id')} choice {choice.get('text')!r} "
+                                    f"references missing world_ref: {ref!r}"
+                                ),
+                            )
+                        )
+        elif kind == "Playthrough":
+            story_id = record.get("story_id")
+            if story_id not in records_by_id:
+                errors.append(
+                    ValidationError(
+                        path=path, message=f"playthrough {record.get('id')} references missing story_id: {story_id!r}"
                     )
                 )
     return errors

@@ -23,6 +23,9 @@ KIND_FOLDERS = {
     "Observation": "observations",
     "Context": "contexts",
     "Proposal": "proposals",
+    "Story": "stories",
+    "Passage": "stories/passages",
+    "Playthrough": "stories/playthroughs",
 }
 
 

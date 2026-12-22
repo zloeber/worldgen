@@ -41,6 +41,51 @@ def world(tmp_path: Path) -> Path:
     return build_home_infra_world(tmp_path / "world")
 
 
+def test_story_records_addressable(world: Path) -> None:
+    """Story, Passage, and Playthrough records are navigable."""
+    from worldgen.utils import utc_now
+
+    write_json(
+        world / "stories" / "tale.json",
+        {
+            "id": "tale",
+            "kind": "Story",
+            "contract_version": "1.0.0",
+            "created_at": utc_now(),
+            "status": "writing",
+            "title": "The Tale",
+            "premise": "Navigation test story.",
+            "start_passage_id": "p-start",
+        },
+    )
+    write_json(
+        world / "stories" / "passages" / "p-start.json",
+        {
+            "id": "p-start",
+            "kind": "Passage",
+            "contract_version": "1.0.0",
+            "created_at": utc_now(),
+            "status": "accepted",
+            "story_id": "tale",
+            "title": "The Beginning",
+            "body_markdown": "Once.",
+            "is_start": True,
+            "choices": [],
+        },
+    )
+
+    story = resolve_address(world, "story/tale")
+    assert story["resolution_method"] == "exact"
+    assert story["canonical"] == {"kind": "Story", "id": "tale"}
+
+    passage = resolve_address(world, "passage/p-start")
+    assert passage["resolution_method"] == "exact"
+    assert passage["canonical"] == {"kind": "Passage", "id": "p-start"}
+
+    located = locate(world, "tale")
+    assert located["destination"]["canonical"] == {"kind": "Story", "id": "tale"}
+
+
 def test_exact_alias_and_relative_resolution(world: Path) -> None:
     exact = resolve_address(world, "entity/e-nas")
     assert exact["resolution_method"] == "exact"

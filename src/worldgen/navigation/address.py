@@ -38,6 +38,9 @@ ADDRESS_TYPES = (
     "observation",
     "context",
     "proposal",
+    "story",
+    "passage",
+    "playthrough",
     "path",
     "scenario",
     "query",
@@ -54,6 +57,9 @@ TYPE_KIND = {
     "context": "Context",
     "proposal": "Proposal",
     "construct": "Proposal",
+    "story": "Story",
+    "passage": "Passage",
+    "playthrough": "Playthrough",
 }
 
 KIND_TYPE = {
@@ -65,6 +71,9 @@ KIND_TYPE = {
     "Source": "source",
     "Observation": "observation",
     "Context": "context",
+    "Story": "story",
+    "Passage": "passage",
+    "Playthrough": "playthrough",
 }
 
 _IDENT_RAW = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._:%~+- ")

@@ -23,8 +23,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          # A PAT lets the tag push start the publish workflow. The default token cannot.
-          token: ${{ secrets.PAT_TOKEN != '' && secrets.PAT_TOKEN || github.token }}
+          # Checkout always uses the default token: it is guaranteed valid and
+          # needs no secret. The PAT (when set) is used only for the tag push
+          # below, because pushes made with the default GITHUB_TOKEN do not
+          # fire the tag-created event that starts the Publish workflow.
+          token: ${{ github.token }}
 
       - name: Set up Git
         run: |
@@ -58,10 +61,31 @@ jobs:
 
       - name: Create and push tag
         if: steps.version.outputs.new_version != '' && steps.check_tag.outputs.tag_exists == 'false'
+        env:
+          TAG: ${{ steps.version.outputs.new_version }}
+          # PAT used only for the tag push (see comment in checkout step).
+          REL_PAT: ${{ secrets['PAT_TOKEN'] }}
         run: |
-          git tag -a "${{ steps.version.outputs.new_version }}" -m "Release ${{ steps.version.outputs.new_version }}"
-          git push origin "${{ steps.version.outputs.new_version }}"
-          echo "Created and pushed tag: ${{ steps.version.outputs.new_version }}"
+          set -euo pipefail
+          git tag -a "$TAG" -m "Release $TAG"
+          REPO_URL="https://github.com/${GITHUB_REPOSITORY}.git"
+          # Push with the PAT when available: pushes made with the default
+          # GITHUB_TOKEN do not fire the tag-created event that starts the
+          # Publish workflow (GitHub's recursive-trigger guard). Fall back to
+          # the default token so a missing/invalid PAT never blocks a release.
+          if [[ -n "${REL_PAT:-}" ]]; then
+            AUTH_B64=$(printf 'x-access-token:%s' "$REL_PAT" | base64 -w0)
+            if git -c "http.${REPO_URL}/.extraheader=AUTHORIZATION: basic ${AUTH_B64}" \
+                 push "$REPO_URL" "$TAG"; then
+              echo "Created and pushed tag $TAG with PAT; Publish workflow will trigger"
+              exit 0
+            fi
+            echo "::warning::PAT tag push failed (check PAT_TOKEN scopes/expiry); falling back to the default token - Publish workflow will NOT trigger"
+          else
+            echo "::notice::PAT_TOKEN secret not set; pushing with the default token - Publish workflow will NOT trigger"
+          fi
+          git push origin "$TAG"
+          echo "Created and pushed tag $TAG"
 
       - name: Create release notes
         if: steps.version.outputs.new_version != '' && steps.check_tag.outputs.tag_exists == 'false'

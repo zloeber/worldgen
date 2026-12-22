@@ -88,6 +88,17 @@ init → ingest sources → validate → index → propose → review accept →
 6. **Review** is governance: `worldgen review accept|reject` is the only path to accepted knowledge.
 7. **Compile** assembles purpose-driven **Contexts** — bounded, evidence-backed prompt material for agents — and the Context Registry prepares, versions, and resumes them.
 
+## Example use case: narrative universes
+
+Worldgen's record substrate works for fiction as well as infrastructure. A World Package can hold characters, locations, factions, events, and secrets alongside its infrastructure entities — and a companion project, **[storygen](https://github.com/zloeber/storygen)**, consumes that substrate to generate playable interactive fiction:
+
+- Stories live as first-class artifacts nested in the world package (`stories/<story-id>/`), with their own `Story`, `Passage`, and `Playthrough` records.
+- Passages carry provenance: every generated scene references the world entities and assertions it was grounded in.
+- Canonical world truth stays separate from playthrough state — multiple stories can share one world without contaminating each other.
+- Output compiles to standalone playable HTML (Twine 2 / SugarCube 2 / Twee 3), with deterministic graph validation and automated playtesting across five player personalities.
+
+The full architectural exploration — why stories fit Worldgen's model, the record design, the recipe workflow, and the roadmap — lives in [Narrative Universe Engine](docs/development/exploration-narrative-universe-engine.md).
+
 ## Documentation
 
 Full site: **https://zloeber.github.io/worldgen/**
@@ -101,6 +112,7 @@ Full site: **https://zloeber.github.io/worldgen/**
 - [World Explorer](docs/world-explorer.md) — local web UI
 - [Agent prompts](docs/examples/agent-prompts.md) — copy-paste prompts for agents operating Worlds
 - [Sources](docs/examples/sources.md) — all source types: ChatGPT exports, markdown repos, infrastructure, and adding new adapters
+- [Narrative Universe Engine](docs/development/exploration-narrative-universe-engine.md) — storygen: branching interactive fiction on the Worldgen substrate
 - [ADRs](docs/development/) — foundation decisions, development scaffold, CI/release, registry, navigation
 
 ## Development

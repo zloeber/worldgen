@@ -120,3 +120,18 @@ jobs:
             **Full Changelog**: https://github.com/${{ github.repository }}/compare/${{ steps.version.outputs.prev_tag }}...${{ steps.version.outputs.new_version }}
           draft: false
           prerelease: false
+
+      - name: Dispatch Publish workflow
+        if: steps.version.outputs.new_version != '' && steps.check_tag.outputs.tag_exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.new_version }}
+        run: |
+          set -euo pipefail
+          # Event triggers are unreliable here: the tag push and the release
+          # are both authored by github-actions[bot], and GitHub's
+          # recursive-trigger guard suppresses events from bot actors (no
+          # PushEvent for the tag, no workflow run for the release:published
+          # event). Dispatching explicitly is deterministic.
+          gh workflow run release.yaml --ref "$TAG"
+          echo "Dispatched Publish workflow for tag $TAG"

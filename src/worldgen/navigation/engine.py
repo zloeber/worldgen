@@ -852,6 +852,8 @@ def _rank_query(catalog: Catalog, query: str) -> list[dict[str, Any]]:
         ("context", list(catalog.of_kind("Context").values())),
         ("assertion", list(catalog.of_kind("Assertion").values())),
         ("source", list(catalog.of_kind("Source").values())),
+        ("story", list(catalog.of_kind("Story").values())),
+        ("passage", list(catalog.of_kind("Passage").values())),
     ]
     for address_type, records in pools:
         for record in records:

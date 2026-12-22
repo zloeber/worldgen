@@ -7,7 +7,7 @@ This contract defines the minimum canonical record structure for Milestone 1.
 All record kinds must include:
 
 - `id` (stable identifier)
-- `kind` (one of: World, Source, Observation, Entity, Relationship, Assertion, Evidence, Context, Proposal)
+- `kind` (one of: World, Source, Observation, Entity, Relationship, Assertion, Evidence, Context, Proposal, Story, Passage, Playthrough)
 - `contract_version` (`1.0.0` for this milestone)
 - `created_at` (ISO-8601 UTC timestamp)
 - `status` (lifecycle state, kind-specific but explicit)
@@ -25,6 +25,26 @@ All record kinds must include:
 | Evidence | `source_id`, `source_reference`, `excerpt`, `observed_at` |
 | Context | `title`, `entity_ids`, `assertion_ids` |
 | Proposal | `title`, `proposal_type`, `approach`, `evidence_ids`, `body` |
+| Story | `title`, `premise` |
+| Passage | `story_id`, `title`, `body_markdown` |
+| Playthrough | `story_id`, `personality`, `events` |
+
+## Narrative records (Story, Passage, Playthrough)
+
+Stories are first-class World records nested under `stories/`:
+
+```
+stories/
+  <story-id>.json          # Story record
+  passages/<passage-id>.json
+  playthroughs/<playthrough-id>.json
+```
+
+- **Story** anchors a narrative to the world via `world_entity_ids` (referential integrity enforced: every referenced entity must exist). `status` lifecycle: `draft → outlining → writing → review → accepted → compiled → archived`.
+- **Passage** carries `story_id`, branching `choices` (each with `conditions`, `effects`, and optional `world_refs`), and provenance (`world_refs`, `evidence_ids`, `provenance.recipe_execution_id`). All refs are validated against canonical records.
+- **Playthrough** is an append-only event log of one run: per-event `state_snapshot` and `rationale` (strategy, scored choices, reasons). Multiple playthroughs per story model divergent runs without contaminating canonical world truth.
+
+The `stories/` directory is optional — worlds without narrative records validate unchanged. The companion [storygen](https://github.com/zloeber/storygen) engine consumes these records and compiles them to playable Twine 2 / SugarCube 2 HTML. See the [Narrative Universe Engine exploration](development/exploration-narrative-universe-engine.md).
 
 ## Interpretation levels
 

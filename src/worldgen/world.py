@@ -18,6 +18,7 @@ WORLD_DIRS = [
     "evidence",
     "contexts",
     "proposals",
+    "stories",
     "recipes/definitions",
     "recipes/executions",
     "indexes/sqlite",

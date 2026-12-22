@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - "[0-9]+.[0-9]+.[0-9]+"
+  # The semantic-release job pushes tags with a PAT, but GitHub does not
+  # reliably fire tag push events for those pushes. The GitHub Release
+  # created by softprops/action-gh-release DOES fire a release event, so
+  # trigger on that instead — it is the dependable signal that a version
+  # tag exists.
+  release:
+    types: [published]
   workflow_dispatch:
 
 env:

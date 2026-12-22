@@ -41,6 +41,8 @@ ADDRESS_TYPES = (
     "story",
     "passage",
     "playthrough",
+    "participant",
+    "knowledge",
     "path",
     "scenario",
     "query",
@@ -60,6 +62,8 @@ TYPE_KIND = {
     "story": "Story",
     "passage": "Passage",
     "playthrough": "Playthrough",
+    "participant": "Participant",
+    "knowledge": "Knowledge",
 }
 
 KIND_TYPE = {
@@ -74,6 +78,8 @@ KIND_TYPE = {
     "Story": "story",
     "Passage": "passage",
     "Playthrough": "playthrough",
+    "Participant": "participant",
+    "Knowledge": "knowledge",
 }
 
 _IDENT_RAW = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._:%~+- ")

@@ -75,6 +75,17 @@ KIND_REQUIRED_FIELDS: dict[str, set[str]] = {
     "Story": {"id", "kind", "contract_version", "created_at", "status", "title", "premise"},
     "Passage": {"id", "kind", "contract_version", "story_id", "status", "title", "body_markdown"},
     "Playthrough": {"id", "kind", "contract_version", "story_id", "personality", "events"},
+    "Participant": {"id", "kind", "contract_version", "created_at", "status", "display_name", "participant_kind"},
+    "Knowledge": {
+        "id",
+        "kind",
+        "contract_version",
+        "created_at",
+        "status",
+        "participant_id",
+        "edge_type",
+        "target_id",
+    },
     "Proposal": {
         "id",
         "kind",
@@ -260,6 +271,40 @@ def _check_referential_integrity(records_by_id: dict[str, dict], path: Path) -> 
                         path=path, message=f"playthrough {record.get('id')} references missing story_id: {story_id!r}"
                     )
                 )
+        elif kind == "Knowledge":
+            participant_id = record.get("participant_id")
+            if participant_id not in records_by_id:
+                errors.append(
+                    ValidationError(
+                        path=path,
+                        message=f"knowledge {record.get('id')} references missing participant_id: {participant_id!r}",
+                    )
+                )
+            target_id = record.get("target_id")
+            if target_id not in records_by_id:
+                errors.append(
+                    ValidationError(
+                        path=path, message=f"knowledge {record.get('id')} references missing target_id: {target_id!r}"
+                    )
+                )
+            for evidence_id in record.get("via_evidence_ids", []):
+                if evidence_id not in records_by_id:
+                    errors.append(
+                        ValidationError(
+                            path=path,
+                            message=(
+                                f"knowledge {record.get('id')} references missing via_evidence_id: {evidence_id!r}"
+                            ),
+                        )
+                    )
+            for assertion_id in record.get("contradicted_by", []):
+                if assertion_id not in records_by_id:
+                    errors.append(
+                        ValidationError(
+                            path=path,
+                            message=f"knowledge {record.get('id')} references missing contradicted_by id: {assertion_id!r}",
+                        )
+                    )
     return errors
 
 

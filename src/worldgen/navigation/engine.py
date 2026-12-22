@@ -168,6 +168,7 @@ def traverse(
     include_co_occurrence: bool = False,
     catalog: Catalog | None = None,
     graph: Any | None = None,
+    participant: str | None = None,
 ) -> dict[str, Any]:
     catalog = catalog or load_catalog(world_path)
     if direction not in {"undirected", "outgoing", "incoming"}:
@@ -188,6 +189,25 @@ def traverse(
     seeds = _seeds(catalog, resolved)
     if not seeds:
         raise ValueError(f"cannot traverse from {resolved.get('type')}")
+    participant_view = None
+    if participant:
+        from ..epistemics import known_subgraph
+
+        participant_view = known_subgraph(catalog, participant)
+        if participant_view["participant"] is None:
+            raise ValueError(f"unknown participant: {participant}")
+        known = set(participant_view["reachable"])
+        unknown_seeds = sorted(seed for seed in seeds if seed not in known)
+        seeds = [seed for seed in seeds if seed in known]
+        if not seeds:
+            return _result(
+                "traverse",
+                catalog,
+                starting_address=resolved.get("address") or start,
+                destination=resolved,
+                excluded=[{"ref": seed, "reason": f"not known to participant {participant}"} for seed in unknown_seeds],
+                participant=participant,
+            )
     allowed_bases = set(bases) if bases is not None else set(DEFAULT_BASES)
     if include_co_occurrence:
         allowed_bases.add("co_occurrence")
@@ -198,6 +218,7 @@ def traverse(
     classes = {normalize_text(item) for item in entity_classes} if entity_classes else None
     class_index = _entity_classes(catalog) if classes else {}
     adjacency = _adjacency(catalog, graph)
+    known_entities = set(participant_view["reachable"]) if participant_view else None
     paths: list[dict[str, Any]] = []
     excluded: list[dict[str, Any]] = []
     discovered: set[str] = set(seeds)
@@ -210,6 +231,15 @@ def traverse(
             continue
         expanded = False
         for edge in adjacency.get(node, []):
+            if known_entities is not None and edge["other"] not in known_entities:
+                excluded.append(
+                    {
+                        "ref": edge["relationship_id"],
+                        "reason": f"not known to participant {participant}",
+                        "to": edge["other"],
+                    }
+                )
+                continue
             reason = _edge_reason(
                 edge,
                 direction=direction,
@@ -262,6 +292,18 @@ def traverse(
         if kept
         else [],
         execution=_execution("deterministic", True, depth=depth, limit=limit, direction=direction),
+        **({"participant": participant} if participant else {}),
+        **(
+            {
+                "participant_view": {
+                    "seeds": participant_view["seeds"],
+                    "reachable": participant_view["reachable"],
+                    "unknown_entities": participant_view["unknown_entities"],
+                }
+            }
+            if participant_view
+            else {}
+        ),
     )
 
 

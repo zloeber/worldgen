@@ -130,6 +130,11 @@ def navigate_locate(path: str, query: str, model: str | None, model_api_base: st
     type=click.Choice(["filesystem", "sqlite"]),
     help="Graph backend: filesystem builds adjacency from records; sqlite reads the rebuilt index (falls back to filesystem when absent).",
 )
+@click.option(
+    "--participant",
+    default=None,
+    help="Restrict traversal to a Participant's known subgraph (knows/believes overlay). Unknown edges become exclusions.",
+)
 @click.option("--json", "as_json", is_flag=True)
 def navigate_traverse(
     path: str,
@@ -138,6 +143,7 @@ def navigate_traverse(
     relationship_types: tuple[str, ...],
     direction: str,
     backend: str,
+    participant: str | None,
     as_json: bool,
 ) -> None:
     """Follow relationships and return the paths that were walked."""
@@ -152,6 +158,7 @@ def navigate_traverse(
             direction=direction,
             catalog=catalog,
             graph=open_graph(world, catalog, backend=backend),
+            participant=participant,
         )
     except (AddressError, FileNotFoundError, ValueError) as exc:
         _fail(exc)

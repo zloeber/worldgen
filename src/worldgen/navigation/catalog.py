@@ -26,6 +26,8 @@ KIND_FOLDERS = {
     "Story": "stories",
     "Passage": "stories/passages",
     "Playthrough": "stories/playthroughs",
+    "Participant": "participants",
+    "Knowledge": "knowledge",
 }
 
 

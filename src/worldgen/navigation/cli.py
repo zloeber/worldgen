@@ -135,6 +135,26 @@ def navigate_locate(path: str, query: str, model: str | None, model_api_base: st
     default=None,
     help="Restrict traversal to a Participant's known subgraph (knows/believes overlay). Unknown edges become exclusions.",
 )
+@click.option(
+    "--format",
+    "format",
+    default="result",
+    show_default=True,
+    type=click.Choice(["result", "package"]),
+    help="package emits a bounded context_package document (anchor, world_slice, evidence, exclusions, budget_used) for agent prompts.",
+)
+@click.option(
+    "--max-entities",
+    default=None,
+    type=click.IntRange(min=1),
+    help="Budget cap on entities in the walked neighborhood.",
+)
+@click.option(
+    "--max-assertions",
+    default=None,
+    type=click.IntRange(min=1),
+    help="Budget cap on assertions; excess is reported as dropped/excluded.",
+)
 @click.option("--json", "as_json", is_flag=True)
 def navigate_traverse(
     path: str,
@@ -144,6 +164,9 @@ def navigate_traverse(
     direction: str,
     backend: str,
     participant: str | None,
+    format: str,
+    max_entities: int | None,
+    max_assertions: int | None,
     as_json: bool,
 ) -> None:
     """Follow relationships and return the paths that were walked."""
@@ -159,10 +182,23 @@ def navigate_traverse(
             catalog=catalog,
             graph=open_graph(world, catalog, backend=backend),
             participant=participant,
+            max_entities=max_entities,
+            max_assertions=max_assertions,
+            format=format,
         )
     except (AddressError, FileNotFoundError, ValueError) as exc:
         _fail(exc)
     lines = [f"from {result.get('starting_address')}"]
+    if format == "package":
+        package = result["context_package"]
+        used = package["budget_used"]
+        lines.append(
+            f"package: {used['entities']} entities, {used['relationships']} relationships, "
+            f"{used['assertions']} assertions, {used['evidence']} evidence"
+        )
+        lines.append(f"fingerprint: {package['state_fingerprint']}")
+        if package["exclusions"]:
+            lines.append(f"dropped assertions: {', '.join(package['exclusions'])}")
     for item in result["path"]:
         hops = " -> ".join(
             f"{step['from_id']} -{step['relationship_type']}-> {step['to_id']}" for step in item["steps"]

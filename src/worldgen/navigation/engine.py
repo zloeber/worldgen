@@ -169,10 +169,15 @@ def traverse(
     catalog: Catalog | None = None,
     graph: Any | None = None,
     participant: str | None = None,
+    max_entities: int | None = None,
+    max_assertions: int | None = None,
+    format: str = "result",
 ) -> dict[str, Any]:
     catalog = catalog or load_catalog(world_path)
     if direction not in {"undirected", "outgoing", "incoming"}:
         raise ValueError("direction must be undirected, outgoing, or incoming")
+    if format not in {"result", "package"}:
+        raise ValueError("format must be result or package")
     if depth < 0:
         raise ValueError("depth must be zero or greater")
     if limit < 1:
@@ -270,6 +275,35 @@ def traverse(
     if dropped:
         excluded.append({"ref": None, "reason": f"result limit kept {limit} of {len(unique)} paths"})
     visited = [_ref(catalog, "entity", entity_id) for entity_id in sorted(set(seeds) | discovered)]
+    budget: dict[str, Any] | None = None
+    dropped_entities: list[str] = []
+    dropped_assertions: list[str] = []
+    if max_entities is not None or max_assertions is not None:
+        kept, visited, budget_excluded, dropped_entities, dropped_assertions = _fit_traverse_budget(
+            catalog,
+            kept,
+            max_entities=max_entities,
+            max_assertions=max_assertions,
+        )
+        excluded.extend(budget_excluded)
+        budget = _budget_used(kept, max_entities, max_assertions)
+        if max_assertions is not None:
+            budget["assertions"] = len(
+                {
+                    record["id"]
+                    for record in _traverse_assertions(
+                        catalog,
+                        {step["to_id"] for item in kept for step in item["steps"] if step.get("to_id")}
+                        | {
+                            item["steps"][0]["from_id"]
+                            for item in kept
+                            if item["steps"] and item["steps"][0].get("from_id")
+                        },
+                    )
+                    if record["id"] not in set(dropped_assertions)
+                }
+            )
+    evidence = sorted({eid for item in kept for step in item["steps"] for eid in step["evidence_ids"]})
     return _result(
         "traverse",
         catalog,
@@ -278,7 +312,7 @@ def traverse(
         path=kept,
         visited=visited,
         discovered=[_ref(catalog, "entity", entity_id) for entity_id in sorted(discovered - set(seeds))],
-        evidence=sorted({eid for item in kept for step in item["steps"] for eid in step["evidence_ids"]}),
+        evidence=evidence,
         excluded=_dedupe_excluded(excluded),
         uncertainty=_cycle_notes(excluded),
         suggestions=[
@@ -291,7 +325,31 @@ def traverse(
         ]
         if kept
         else [],
-        execution=_execution("deterministic", True, depth=depth, limit=limit, direction=direction),
+        execution=_execution(
+            "deterministic",
+            True,
+            depth=depth,
+            limit=limit,
+            direction=direction,
+            **({"budget": budget} if budget is not None else {}),
+        ),
+        **({"state_fingerprint": catalog.fingerprint()[:16]}),
+        **(
+            {"context_package": _context_package(catalog, resolved, kept, dropped_assertions, max_assertions)}
+            if format == "package"
+            else {}
+        ),
+        **(
+            {
+                "budget": budget,
+                "dropped": {
+                    "entity_ids": dropped_entities,
+                    "assertion_ids": dropped_assertions,
+                },
+            }
+            if budget is not None
+            else {}
+        ),
         **({"participant": participant} if participant else {}),
         **(
             {
@@ -1314,6 +1372,182 @@ def _evidence_for_entities(catalog: Catalog, entity_ids: list[str]) -> list[dict
         if ends & wanted:
             evidence_ids.update(record.get("evidence_ids") or [])
     return [catalog.records[item] for item in sorted(evidence_ids) if item in catalog.records]
+
+
+def _traverse_assertions(catalog: Catalog, entity_ids: set[str]) -> list[dict[str, Any]]:
+    return [
+        record
+        for record in catalog.of_kind("Assertion").values()
+        if record.get("subject_entity_id") in entity_ids and catalog.active(record)
+    ]
+
+
+def _fit_traverse_budget(
+    catalog: Catalog,
+    kept: list[dict[str, Any]],
+    *,
+    max_entities: int | None = None,
+    max_assertions: int | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[str], list[str]]:
+    """Trim traversed paths to the entity/assertion budget, keeping seeds and explicit steps.
+
+    Paths are dropped in reverse rank order (the caller sorted them by score). An entity
+    dropped by budget carries its relationships with it; assertions about dropped entities
+    are dropped too. Returns (kept_paths, kept_visited, exclusions, dropped_entity_ids,
+    dropped_assertion_ids).
+    """
+    if max_entities is not None and max_entities < 1:
+        raise ValueError("max_entities must be a positive integer")
+    if max_assertions is not None and max_assertions < 1:
+        raise ValueError("max_assertions must be a positive integer")
+    excluded: list[dict[str, Any]] = []
+    dropped_entities: list[str] = []
+    dropped_assertions: list[str] = []
+    kept_paths = list(kept)
+    kept_visited: list[dict[str, Any]] = []
+
+    seed_ids: set[str] = set()
+    for item in kept_paths:
+        origin = item["steps"][0].get("from_id") if item["steps"] else ""
+        if origin:
+            seed_ids.add(origin)
+
+    entity_order: list[str] = []
+    for item in kept_paths:
+        for step in item["steps"]:
+            for ident in (step["from_id"], step["to_id"]):
+                if ident and ident in catalog.of_kind("Entity") and ident not in entity_order:
+                    entity_order.append(ident)
+
+    if max_entities is not None and len(entity_order) > max_entities:
+        keep_set = set(entity_order[:max_entities])
+        # seeds always survive; if the cap pushed a seed out, keep it and drop the lowest-ranked non-seed instead
+        missing_seeds = seed_ids - keep_set
+        if missing_seeds:
+            for entity_id in reversed(entity_order):
+                if entity_id not in keep_set and entity_id not in missing_seeds:
+                    keep_set.add(entity_id)
+                    break
+        dropped_entities = sorted(set(entity_order) - keep_set)
+        kept_paths = [
+            item
+            for item in kept_paths
+            if not dropped_entities
+            or all(
+                step["to_id"] not in dropped_entities
+                and (not step["from_id"] or step["from_id"] not in dropped_entities)
+                for step in item["steps"]
+            )
+        ]
+        for entity_id in dropped_entities:
+            excluded.append({"ref": entity_id, "reason": f"entity over max_entities={max_entities}"})
+    else:
+        keep_set = set(entity_order) | seed_ids
+
+    if max_assertions is not None:
+        assertions = sorted(
+            _traverse_assertions(catalog, keep_set),
+            key=lambda record: (record.get("status") != "accepted", record["id"]),
+        )
+        for record in assertions[max_assertions:]:
+            dropped_assertions.append(record["id"])
+            excluded.append({"ref": record["id"], "reason": f"assertion over max_assertions={max_assertions}"})
+
+    if kept_paths:
+        seen: set[str] = set()
+        for item in kept_paths:
+            for step in item["steps"]:
+                for ident in (step["from_id"], step["to_id"]):
+                    if ident and ident not in seen:
+                        seen.add(ident)
+                        kept_visited.append(_ref(catalog, "entity", ident))
+    return kept_paths, kept_visited, excluded, dropped_entities, dropped_assertions
+
+
+def _context_package(
+    catalog: Catalog,
+    resolved: dict[str, Any],
+    kept: list[dict[str, Any]],
+    dropped_assertions: list[str],
+    max_assertions: int | None,
+) -> dict[str, Any]:
+    """Generalized ``materialize_context``: a bounded, self-describing slice for agent prompts."""
+    entity_ids = sorted(
+        {
+            ident
+            for item in kept
+            for step in item["steps"]
+            for ident in (step["from_id"], step["to_id"])
+            if ident and ident in catalog.of_kind("Entity")
+        }
+    )
+    entities = [catalog.records[entity_id] for entity_id in entity_ids]
+    relationships = [
+        catalog.records[step["relationship_id"]]
+        for item in kept
+        for step in item["steps"]
+        if step["relationship_id"] in catalog.of_kind("Relationship")
+    ]
+    assertions = [
+        record
+        for record in _traverse_assertions(catalog, set(entity_ids))
+        if record["id"] not in set(dropped_assertions)
+    ]
+    evidence_records = _evidence_for_entities(catalog, entity_ids)
+    relationship_ids = {step["relationship_id"] for item in kept for step in item["steps"]}
+    assertion_ids = {record["id"] for record in assertions}
+    evidence_ids: set[str] = set()
+    for record in relationships:
+        evidence_ids.update(record.get("evidence_ids") or [])
+    for record in assertions:
+        evidence_ids.update(record.get("evidence_ids") or [])
+    kept_evidence = [record for record in evidence_records if record["id"] in evidence_ids]
+    world = catalog.world
+    definition = world.get("definition") if isinstance(world.get("definition"), dict) else None
+    return {
+        "record_type": "context_package",
+        "anchor": resolved,
+        "world_slice": {
+            "world_id": catalog.world_id,
+            "entities": entities,
+            "relationships": relationships,
+            "assertions": assertions,
+            "evidence": kept_evidence,
+        },
+        "budget_used": {
+            "entities": len(entities),
+            "relationships": len(relationship_ids),
+            "assertions": len(assertion_ids),
+            "evidence": len(kept_evidence),
+            "paths": len(kept),
+            **({"max_assertions": max_assertions} if max_assertions is not None else {}),
+        },
+        "exclusions": dropped_assertions,
+        "state_fingerprint": catalog.fingerprint()[:16],
+        "world_definition": definition,
+        "epistemic_note": (
+            "Package contents are selected from existing World records. Assertions carry their status and "
+            "interpretation level; candidate, conflicting, and inferred material is not settled knowledge."
+        ),
+    }
+
+
+def _budget_used(kept: list[dict[str, Any]], max_entities: int | None, max_assertions: int | None) -> dict[str, Any]:
+    entities = {step["to_id"] for item in kept for step in item["steps"] if step.get("to_id")}
+    entities |= {item["steps"][0]["from_id"] for item in kept if item["steps"] and item["steps"][0].get("from_id")}
+    evidence = {eid for item in kept for step in item["steps"] for eid in step["evidence_ids"]}
+    relationships = {step["relationship_id"] for item in kept for step in item["steps"]}
+    budget: dict[str, Any] = {
+        "entities": len(entities),
+        "relationships": len(relationships),
+        "evidence": len(evidence),
+        "paths": len(kept),
+    }
+    if max_entities is not None:
+        budget["max_entities"] = max_entities
+    if max_assertions is not None:
+        budget["max_assertions"] = max_assertions
+    return budget
 
 
 def _fit_budget(catalog: Catalog, entity_ids: list[str], token_budget: int) -> tuple[list[str], list[dict[str, Any]]]:

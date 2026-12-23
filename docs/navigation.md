@@ -44,6 +44,25 @@ uv run worldgen navigate reflect ./world entity/e-backup
 
 Add `--json` for the machine-readable result. The `execution.strategy` field is `deterministic`, `model-assisted`, or `deterministic_fallback`.
 
+### Context packages (G3)
+
+`traverse --format package` emits a `context_package` document: a bounded, self-describing slice of the World ready for injection into an agent prompt or story context. It is the generalized form of compiled Contexts — anchored at any address instead of explicit entity ids.
+
+```bash
+uv run worldgen navigate traverse ./world entity/e-nas --depth 2 --format package --json
+uv run worldgen navigate traverse ./world entity/e-nas --format package --max-entities 20 --max-assertions 40
+```
+
+The package contains:
+
+- `anchor` — the resolved starting address and its resolution metadata.
+- `world_slice` — full records for the walked neighborhood: `entities`, `relationships`, `assertions`, and the `evidence` backing them.
+- `budget_used` — counts of entities, relationships, assertions, evidence, and paths, plus the caps that produced them.
+- `exclusions` / `dropped` — what the budget cut, with reasons in the result's `excluded` list. Nothing is dropped silently.
+- `state_fingerprint` — a digest of the World's record set. Store it alongside a package; when it changes, the underlying records changed and the package is stale, not silently served.
+
+Budgets (`--max-entities`, `--max-assertions`) reuse the Context compiler's limit semantics: paths are ranked by score first, then trimmed, with seeds always kept and every drop accounted for. `traverse` also accepts `--participant` to restrict the walk to a participant's known subgraph; unknown edges become exclusions rather than leaks.
+
 ## Sessions
 
 ```bash

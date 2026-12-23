@@ -243,3 +243,10 @@ Primary references:
 - `init_world` now scaffolds the "track what is not idempotently regenerable" contract: a convention `.gitignore` that keeps `sources/raw/` tracked while ignoring the regenerable corpus (entities, observations, assertions, evidence, relationships, indexes, contexts, proposals), plus an executable `rebuild.sh`.
 - `rebuild.sh` snapshots source manifests, wipes the corpus + manifests + ingest log (ingest is idempotent by content hash, so manifests must go for re-ingest to happen), re-ingests every raw source under `sources/raw/<source_id>/` deterministically using the manifest's recorded source_type/display_name/origin, rebuilds the index, and validates. Worlds with live exports fill in the `--refresh` hook.
 - Implementation: `src/worldgen/scaffold.py`; tests: `tests/test_scaffold.py` (includes an end-to-end run of the generated script). The committed demo World gained `examples/demo-world/rebuild.sh` via `task demo:rebuild`.
+
+## 2026-12-22 — G3 context-package mode
+
+- `navigate traverse --format package` emits a `context_package` document: `anchor`, `world_slice` (entity/relationship/assertion/evidence records), `budget_used`, `exclusions`/`dropped`, and `state_fingerprint` (catalog digest, for staleness detection). It generalizes `materialize_context` to arbitrary addresses.
+- Budgets: `--max-entities` / `--max-assertions` trim ranked paths (seeds always kept; every drop accounted for in `dropped` and `excluded`). `--participant` restricts the walk to a participant's known subgraph; unknown edges are exclusions, not leaks.
+- Implementation: `src/worldgen/navigation/engine.py` (`traverse` params, `_fit_traverse_budget`, `_context_package`, `_budget_used`), CLI options in `navigation/cli.py`, docs in `docs/navigation.md`, tests in `tests/test_context_package.py` (8 tests). 397 tests pass.
+- Roadmap: G1 (graph seam) and G2 (participant epistemics) merged via PR #44; G3 is this slice. Next: G4 (MCP exposure of navigate).

@@ -250,3 +250,9 @@ Primary references:
 - Budgets: `--max-entities` / `--max-assertions` trim ranked paths (seeds always kept; every drop accounted for in `dropped` and `excluded`). `--participant` restricts the walk to a participant's known subgraph; unknown edges are exclusions, not leaks.
 - Implementation: `src/worldgen/navigation/engine.py` (`traverse` params, `_fit_traverse_budget`, `_context_package`, `_budget_used`), CLI options in `navigation/cli.py`, docs in `docs/navigation.md`, tests in `tests/test_context_package.py` (8 tests). 397 tests pass.
 - Roadmap: G1 (graph seam) and G2 (participant epistemics) merged via PR #44; G3 is this slice. Next: G4 (MCP exposure of navigate).
+
+## 2026-12-23 — G4 MCP exposure of navigate
+
+- `worldgen mcp PATH` serves navigate operations as MCP tools (stdio default; sse/streamable-http available). Tools: `locate`, `traverse` (incl. `format="package"`, `participant`, budgets, backend), `focus`, `compare`, `reflect`, `simulate`. Read-only tools annotated `readOnlyHint`; `focus --apply`/`simulate` annotated as writers. One World per server; catalog rebuilt per call.
+- Built on mcp SDK 2.x (`MCPServer`, formerly FastMCP); optional extra `mcp = ["mcp>=1.0"]` in pyproject. CLI command `worldgen mcp` in `src/worldgen/cli.py`; server in `src/worldgen/mcp_server.py`; tests in `tests/test_mcp_server.py` (10 tests). 407 tests pass.
+- Roadmap: G1–G4 done. Next: G5 (The Last Observatory PoC, spans worldgen/storygen/zachs-assistant) or G6 (LadybugDB backend, only when in-process limits are felt).

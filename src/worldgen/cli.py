@@ -31,6 +31,26 @@ def main() -> None:
 main.add_command(navigate_group)
 
 
+@main.command("mcp")
+@click.argument("path")
+@click.option(
+    "--transport",
+    default="stdio",
+    show_default=True,
+    type=click.Choice(["stdio", "sse", "streamable-http"]),
+    help="MCP transport. stdio is the default for agent runtimes.",
+)
+def mcp_cmd(path: str, transport: str) -> None:
+    """Serve navigate operations (locate/traverse/focus/compare/reflect/simulate) as MCP tools."""
+    try:
+        from .mcp_server import serve
+    except ModuleNotFoundError as exc:  # pragma: no cover - depends on extra
+        raise click.ClickException(
+            "the mcp extra is not installed; run: uv sync --extra mcp (or uv tool install 'worldgen[mcp]')"
+        ) from exc
+    serve(path, transport=transport)
+
+
 @main.command("init")
 @click.argument("path")
 @click.option("--name", required=True)

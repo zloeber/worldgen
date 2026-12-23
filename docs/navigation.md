@@ -98,3 +98,17 @@ paths = traverse(world, "entity/e-nas", depth=2, relationship_types=["backed_up_
 ```
 
 Pass `completer=` to `locate` only when a model should suggest destinations. The completer's ids are validated against the World.
+
+## MCP server (G4)
+
+`worldgen mcp PATH` serves the navigation operations as MCP tools over stdio (default) or HTTP, so any agent runtime — Hermes, Cursor, storygen playtesters — gets the same bounded traversal as the CLI. Worldgen stays "not an agent framework"; it just speaks a standard protocol.
+
+```bash
+uv sync --extra mcp
+worldgen mcp ./world                       # stdio
+worldgen mcp ./world --transport streamable-http
+```
+
+Tools: `locate`, `traverse` (including `format="package"` for bounded context packages, plus `participant`, budgets, and backend selection), `focus`, `compare`, `reflect`, and `simulate`. Read-only tools are annotated `readOnlyHint`; `focus --apply` and `simulate` write (a compiled Context or a registry branch) and are annotated accordingly. Canonical records are never modified by reads.
+
+The server opens one World for its lifetime; the catalog is rebuilt per call, so records added while the server runs are picked up.

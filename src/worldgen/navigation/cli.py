@@ -127,8 +127,8 @@ def navigate_locate(path: str, query: str, model: str | None, model_api_base: st
     "--backend",
     default="filesystem",
     show_default=True,
-    type=click.Choice(["filesystem", "sqlite"]),
-    help="Graph backend: filesystem builds adjacency from records; sqlite reads the rebuilt index (falls back to filesystem when absent).",
+    type=click.Choice(["filesystem", "sqlite", "ladybug"]),
+    help="Graph backend: filesystem builds adjacency from records; sqlite reads the rebuilt index (falls back to filesystem when absent); ladybug materializes the World into an embedded LadybugDB (requires the 'graph' extra).",
 )
 @click.option(
     "--participant",

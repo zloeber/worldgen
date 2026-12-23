@@ -86,6 +86,15 @@ KIND_REQUIRED_FIELDS: dict[str, set[str]] = {
         "edge_type",
         "target_id",
     },
+    "Goal": {
+        "id",
+        "kind",
+        "contract_version",
+        "created_at",
+        "status",
+        "participant_id",
+        "title",
+    },
     "Proposal": {
         "id",
         "kind",
@@ -305,6 +314,39 @@ def _check_referential_integrity(records_by_id: dict[str, dict], path: Path) -> 
                             message=f"knowledge {record.get('id')} references missing contradicted_by id: {assertion_id!r}",
                         )
                     )
+        elif kind == "Goal":
+            participant_id = record.get("participant_id")
+            if participant_id not in records_by_id:
+                errors.append(
+                    ValidationError(
+                        path=path,
+                        message=f"goal {record.get('id')} references missing participant_id: {participant_id!r}",
+                    )
+                )
+            for target_id in record.get("target_ids", []):
+                if target_id not in records_by_id:
+                    errors.append(
+                        ValidationError(
+                            path=path,
+                            message=f"goal {record.get('id')} references missing target_id: {target_id!r}",
+                        )
+                    )
+            for evidence_id in record.get("evidence_ids", []):
+                if evidence_id not in records_by_id:
+                    errors.append(
+                        ValidationError(
+                            path=path,
+                            message=f"goal {record.get('id')} references missing evidence_id: {evidence_id!r}",
+                        )
+                    )
+            revised_from = record.get("revised_from")
+            if revised_from is not None and revised_from not in records_by_id:
+                errors.append(
+                    ValidationError(
+                        path=path,
+                        message=f"goal {record.get('id')} references missing revised_from: {revised_from!r}",
+                    )
+                )
     return errors
 
 

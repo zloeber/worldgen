@@ -21,6 +21,7 @@ WORLD_DIRS = [
     "stories",
     "participants",
     "knowledge",
+    "goals",
     "recipes/definitions",
     "recipes/executions",
     "indexes/sqlite",

@@ -7,7 +7,7 @@ This contract defines the minimum canonical record structure for Milestone 1.
 All record kinds must include:
 
 - `id` (stable identifier)
-- `kind` (one of: World, Source, Observation, Entity, Relationship, Assertion, Evidence, Context, Proposal, Story, Passage, Playthrough, Participant, Knowledge)
+- `kind` (one of: World, Source, Observation, Entity, Relationship, Assertion, Evidence, Context, Proposal, Story, Passage, Playthrough, Participant, Knowledge, Goal)
 - `contract_version` (`1.0.0` for this milestone)
 - `created_at` (ISO-8601 UTC timestamp)
 - `status` (lifecycle state, kind-specific but explicit)
@@ -30,6 +30,7 @@ All record kinds must include:
 | Playthrough | `story_id`, `personality`, `events` |
 | Participant | `display_name`, `participant_kind` (`human` \| `agent`) |
 | Knowledge | `participant_id`, `edge_type` (`knows` \| `believes`), `target_id` |
+| Goal | `participant_id`, `title`, `status` (`active` \| `revised` \| `abandoned` \| `completed` \| `archived`) |
 
 ## Narrative records (Story, Passage, Playthrough)
 
@@ -65,6 +66,22 @@ knowledge/
 - **Belief never mutates world truth.** A `believes` edge with `contradicted_by` pointing at a world assertion records disagreement; the assertion stands on its own. World truth changes only through record lifecycle and proposal governance.
 - `known_subgraph(world, participant_id)` derives the participant's view: directly known targets plus everything reachable through relationship edges. `traverse --participant <id>` restricts traversal to that view; edges outside it surface as exclusions (`not known to participant <id>`), not as data.
 - Both directories are optional — worlds without participants validate unchanged.
+
+## Participant goals and engagement (Goal)
+
+Participant-owned objectives are first-class records (milestone G7):
+
+```
+goals/
+  <goal-id>.json           # Goal record
+```
+
+- **Goal** is a participant's stated objective with a rationale — mirroring the Playthrough per-choice `rationale` pattern. Required: `participant_id`, `title`. Optional: `description`, `rationale`, `target_ids`, `evidence_ids`, `revision_count`, `revised_from`.
+- **Revision is append-only**: `revise` marks the original `revised` and writes a successor record linked by `revised_from`. The original is never rewritten except for status/updated_at — goal history persists like navigation sessions.
+- Status lifecycle: `active → revised → (active | abandoned | completed) → archived`.
+- Referential integrity enforced: `participant_id`, `target_ids`, `evidence_ids`, and `revised_from` must reference existing records.
+- The world does not validate goals; the participant's history does. `worldgen navigate engage PATH` derives deterministic behavioral indicators (sessions, playthroughs, goals, hypotheses, overlay growth) from these records — observable metrics, not scores.
+- The `goals/` directory is optional — worlds without goals validate unchanged.
 
 ## Interpretation levels
 

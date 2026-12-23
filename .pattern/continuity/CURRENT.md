@@ -2,7 +2,7 @@
 
 ## Current milestone and objective
 
-Milestone 1 implementation baseline is active. Registered contexts can be rendered, resumed, and versioned, and a World can be addressed and walked without a second knowledge graph. See `docs/navigation.md` and `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`. Graph-aware world engine milestones G1 (graph abstraction seam, PR #44), G2 (participant epistemics, PR #44), G3 (context-package mode, PR #46), G4 (MCP exposure of navigate, PR #47), and G5 (The Last Observatory PoC, PR #49) are all merged on `main`. G6 (LadybugDB graph backend) is implemented on branch `feat/g6-ladybug-backend`: `LadybugGraph` materializes a World into an embedded LadybugDB (`indexes/ladybug/world.lbug`), optional `worldgen[graph]` extra, identical-edge-set contract verified. The si-009 consumption loop is closed externally: the Hermes zachs-assistant profile runs `worldgen mcp` against the home-network world as a stdio MCP server. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity; next roadmap items are G7 (engagement indicators) and the remaining next-steps below.
+Milestone 1 implementation baseline is active. Registered contexts can be rendered, resumed, and versioned, and a World can be addressed and walked without a second knowledge graph. See `docs/navigation.md` and `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`. Graph-aware world engine milestones G1 (graph abstraction seam, PR #44), G2 (participant epistemics, PR #44), G3 (context-package mode, PR #46), G4 (MCP exposure of navigate, PR #47), G5 (The Last Observatory PoC, PR #49), and G6 (LadybugDB graph backend, PR #50) are all merged on `main`. G7 (engagement indicators + self-directed Goal records) is implemented on branch `feat/g7-engagement-indicators`: `worldgen navigate engage` derives deterministic behavioral indicators from sessions/playthroughs/goals/hypotheses/overlays; Goal records are participant-owned append-only objectives with rationale. The si-009 consumption loop is closed externally: the Hermes zachs-assistant profile runs `worldgen mcp` against the home-network world as a stdio MCP server. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity; next roadmap items are the remaining next-steps below.
 
 ## Current implementation state
 
@@ -74,13 +74,14 @@ Milestone 1 implementation baseline is active. Registered contexts can be render
 ## Immediate next steps
 
 1. G5: The Last Observatory PoC (exploration doc §9) — done, PR #49 merged.
-2. G6 (optional): LadybugDB graph backend — implemented on `feat/g6-ladybug-backend` (`LadybugGraph`, `worldgen[graph]` extra, `--backend ladybug`).
-3. Add a `prepare-context` recipe that calls the registry service and writes a normal recipe execution record.
-4. Implement one real `KVCacheBackend` only where the engine exposes a probeable cache; keep metadata-only as the default.
-5. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
-6. Add staged-write strategy for recipe mutation safety.
-7. Navigation follow-ups that are not part of WNAS v1: a navigation recipe, token-budget estimates grounded in a real tokenizer, and Chronos-driven revalidation. The session change report already names registry actions through `plan_temporal_actions`.
-8. Consume the new agent-facing surfaces: wire `worldgen mcp` or `traverse --format package` into session bootstrap / recall (closes the si-009 write-only pipeline loop for worldgen).
+2. G6 (optional): LadybugDB graph backend — done, PR #50 merged (`LadybugGraph`, `worldgen[graph]` extra, `--backend ladybug`).
+3. G7: Engagement indicators + self-directed goals — implemented on `feat/g7-engagement-indicators` (`navigate engage`, Goal records, observatory harness integration).
+4. Add a `prepare-context` recipe that calls the registry service and writes a normal recipe execution record.
+5. Implement one real `KVCacheBackend` only where the engine exposes a probeable cache; keep metadata-only as the default.
+6. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
+7. Add staged-write strategy for recipe mutation safety.
+8. Navigation follow-ups that are not part of WNAS v1: a navigation recipe, token-budget estimates grounded in a real tokenizer, and Chronos-driven revalidation. The session change report already names registry actions through `plan_temporal_actions`.
+9. Consume the new agent-facing surfaces: wire `worldgen mcp` or `traverse --format package` into session bootstrap / recall (closes the si-009 write-only pipeline loop for worldgen).
 
 Development delivery convention: substantive work always goes through a feature branch + PR to `main` (`AGENTS.md`, `.pattern/context/conventions.md`).
 

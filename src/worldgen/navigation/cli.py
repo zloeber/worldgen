@@ -7,6 +7,8 @@ from pathlib import Path
 
 import click
 
+from ..engagement import engagement_report
+from ..goals import create_goal, list_goals, revise_goal, set_goal_status
 from ..graph import open_graph
 from ..models import complete_with_litellm, resolve_model_config
 from .address import AddressError, describe, resolve_address
@@ -405,3 +407,126 @@ def navigate_demo(path: str, as_json: bool) -> None:
     except (AddressError, FileNotFoundError, RuntimeError, ValueError) as exc:
         _fail(exc)
     _echo(report, as_json, human=narrative(report))
+
+
+@navigate_group.command("engage")
+@click.argument("path")
+@click.option("--participant", default=None, help="Restrict goal/hypothesis/overlay indicators to one participant.")
+@click.option("--json", "as_json", is_flag=True)
+def navigate_engage(path: str, participant: str | None, as_json: bool) -> None:
+    """Deterministic engagement indicators from sessions, playthroughs, goals, and overlays.
+
+    Observable behavioral metrics only — no scores, no enjoyment claims.
+    """
+    try:
+        report = engagement_report(Path(path), participant_id=participant)
+    except (FileNotFoundError, ValueError) as exc:
+        _fail(exc)
+    sessions = report["sessions"]
+    goals = report["goals"]
+    human = "\n".join(
+        [
+            f"world {report['world_id']} — {report['participants']} participants, {len(sessions)} sessions",
+            f"goals: {goals['goals']} ({', '.join(f'{k}={v}' for k, v in sorted(goals['statuses'].items())) or 'none'})",
+            f"hypotheses: {report['hypotheses']['hypotheses']} ({report['hypotheses']['revised']} revised)",
+            f"overlay: {report['overlay']['knowledge_records']} knowledge records, "
+            f"{report['overlay']['known_entity_fraction']:.0%} of entities known",
+        ]
+    )
+    _echo(report, as_json, human=human)
+
+
+@navigate_group.group("goal")
+def navigate_goal() -> None:
+    """Participant-owned goal records with rationale."""
+
+
+@navigate_goal.command("create")
+@click.argument("path")
+@click.option("--participant", required=True)
+@click.option("--title", required=True)
+@click.option("--description", default=None)
+@click.option("--rationale", default=None)
+@click.option("--target", "targets", multiple=True, help="World record ids this goal targets.")
+@click.option("--evidence", "evidence", multiple=True, help="Evidence ids supporting the goal.")
+@click.option("--json", "as_json", is_flag=True)
+def navigate_goal_create(
+    path: str,
+    participant: str,
+    title: str,
+    description: str | None,
+    rationale: str | None,
+    targets: tuple[str, ...],
+    evidence: tuple[str, ...],
+    as_json: bool,
+) -> None:
+    try:
+        record = create_goal(
+            Path(path),
+            participant_id=participant,
+            title=title,
+            description=description,
+            rationale=rationale,
+            target_ids=list(targets) or None,
+            evidence_ids=list(evidence) or None,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        _fail(exc)
+    _echo(record, as_json, human=f"goal {record['id']}: {record['title']}")
+
+
+@navigate_goal.command("list")
+@click.argument("path")
+@click.option("--participant", default=None)
+@click.option("--json", "as_json", is_flag=True)
+def navigate_goal_list(path: str, participant: str | None, as_json: bool) -> None:
+    goals = list_goals(Path(path), participant_id=participant)
+    human = "\n".join(f"{goal['id']} [{goal['status']}] {goal['title']}" for goal in goals) or "(no goals)"
+    _echo({"goals": goals}, as_json, human=human)
+
+
+@navigate_goal.command("revise")
+@click.argument("path")
+@click.argument("goal_id")
+@click.option("--title", default=None)
+@click.option("--description", default=None)
+@click.option("--rationale", default=None)
+@click.option("--target", "targets", multiple=True)
+@click.option("--status", default="revised", show_default=True)
+@click.option("--json", "as_json", is_flag=True)
+def navigate_goal_revise(
+    path: str,
+    goal_id: str,
+    title: str | None,
+    description: str | None,
+    rationale: str | None,
+    targets: tuple[str, ...],
+    status: str,
+    as_json: bool,
+) -> None:
+    try:
+        record = revise_goal(
+            Path(path),
+            goal_id,
+            title=title,
+            description=description,
+            rationale=rationale,
+            target_ids=list(targets) or None,
+            status=status,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        _fail(exc)
+    _echo(record, as_json, human=f"revised goal {record['id']} (from {goal_id}): {record['title']}")
+
+
+@navigate_goal.command("status")
+@click.argument("path")
+@click.argument("goal_id")
+@click.argument("status", type=click.Choice(["active", "revised", "abandoned", "completed", "archived"]))
+@click.option("--json", "as_json", is_flag=True)
+def navigate_goal_status(path: str, goal_id: str, status: str, as_json: bool) -> None:
+    try:
+        record = set_goal_status(Path(path), goal_id, status)
+    except (FileNotFoundError, ValueError) as exc:
+        _fail(exc)
+    _echo(record, as_json, human=f"goal {goal_id} -> {status}")

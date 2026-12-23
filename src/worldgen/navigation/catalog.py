@@ -28,6 +28,7 @@ KIND_FOLDERS = {
     "Playthrough": "stories/playthroughs",
     "Participant": "participants",
     "Knowledge": "knowledge",
+    "Goal": "goals",
 }
 
 

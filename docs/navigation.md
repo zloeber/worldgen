@@ -60,6 +60,24 @@ uv run worldgen navigate traverse ./world entity/e-nas --depth 2 --backend ladyb
 
 LadybugDB is the active community fork of the archived Kuzu project (MIT, embedded, serverless). It is optional by design: filesystem records stay canonical, and the graph is always rebuildable. See ADR 0008.
 
+### Engagement indicators (G7)
+
+`navigate engage PATH` reports deterministic behavioral indicators derived from records already on disk — navigation sessions, playthroughs, Goal records, hypothesis Proposals, and participant knowledge overlays. Observable metrics only: no scores, no ranking, no claims about subjective enjoyment. The anti-victory design holds — what a participant accumulates is history and contribution.
+
+```bash
+uv run worldgen navigate engage ./world                      # whole world
+uv run worldgen navigate engage ./world --participant p-zach # one participant
+```
+
+Participant-owned objectives live as **Goal records** (`goals/<id>.json`): created, revised (append-only successor linked by `revised_from`), abandoned, or completed, each with a rationale. The world does not validate goals; the participant's history does.
+
+```bash
+uv run worldgen navigate goal create ./world --participant p-agent --title "Map the islands" --rationale "free exploration"
+uv run worldgen navigate goal revise ./world <goal-id> --title "Map all four islands"
+uv run worldgen navigate goal list ./world --participant p-agent
+uv run worldgen navigate goal status ./world <goal-id> completed
+```
+
 ### Context packages (G3)
 
 `traverse --format package` emits a `context_package` document: a bounded, self-describing slice of the World ready for injection into an agent prompt or story context. It is the generalized form of compiled Contexts — anchored at any address instead of explicit entity ids.

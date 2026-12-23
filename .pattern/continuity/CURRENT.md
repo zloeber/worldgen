@@ -2,7 +2,7 @@
 
 ## Current milestone and objective
 
-Milestone 1 implementation baseline is active. Registered contexts can be rendered, resumed, and versioned, and a World can be addressed and walked without a second knowledge graph. See `docs/navigation.md` and `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity.
+Milestone 1 implementation baseline is active. Registered contexts can be rendered, resumed, and versioned, and a World can be addressed and walked without a second knowledge graph. See `docs/navigation.md` and `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`. Graph-aware world engine milestones G1 (graph abstraction seam) and G2 (participant epistemics) are merged on `main` (PR #44, commit `a8116e9`). Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity; next roadmap items are G3 (context-package mode for bounded agent context) and G4 (MCP exposure of navigate).
 
 ## Current implementation state
 

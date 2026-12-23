@@ -19,6 +19,8 @@ WORLD_DIRS = [
     "contexts",
     "proposals",
     "stories",
+    "participants",
+    "knowledge",
     "recipes/definitions",
     "recipes/executions",
     "indexes/sqlite",

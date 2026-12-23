@@ -7,8 +7,10 @@ from pathlib import Path
 
 import click
 
+from ..graph import open_graph
 from ..models import complete_with_litellm, resolve_model_config
 from .address import AddressError, describe, resolve_address
+from .catalog import load_catalog
 from .demo import narrative, run_scenario
 from .engine import compare, expand, focus, locate, reflect, simulate, traverse
 from .session import (
@@ -121,6 +123,18 @@ def navigate_locate(path: str, query: str, model: str | None, model_api_base: st
 @click.option(
     "--direction", default="undirected", show_default=True, type=click.Choice(["undirected", "outgoing", "incoming"])
 )
+@click.option(
+    "--backend",
+    default="filesystem",
+    show_default=True,
+    type=click.Choice(["filesystem", "sqlite"]),
+    help="Graph backend: filesystem builds adjacency from records; sqlite reads the rebuilt index (falls back to filesystem when absent).",
+)
+@click.option(
+    "--participant",
+    default=None,
+    help="Restrict traversal to a Participant's known subgraph (knows/believes overlay). Unknown edges become exclusions.",
+)
 @click.option("--json", "as_json", is_flag=True)
 def navigate_traverse(
     path: str,
@@ -128,16 +142,23 @@ def navigate_traverse(
     depth: int,
     relationship_types: tuple[str, ...],
     direction: str,
+    backend: str,
+    participant: str | None,
     as_json: bool,
 ) -> None:
     """Follow relationships and return the paths that were walked."""
     try:
+        world = Path(path)
+        catalog = load_catalog(world)
         result = traverse(
-            Path(path),
+            world,
             start,
             depth=depth,
             relationship_types=list(relationship_types) or None,
             direction=direction,
+            catalog=catalog,
+            graph=open_graph(world, catalog, backend=backend),
+            participant=participant,
         )
     except (AddressError, FileNotFoundError, ValueError) as exc:
         _fail(exc)

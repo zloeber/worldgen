@@ -205,7 +205,7 @@ def traverse(
         unknown_seeds = sorted(seed for seed in seeds if seed not in known)
         seeds = [seed for seed in seeds if seed in known]
         if not seeds:
-            return _result(
+            result = _result(
                 "traverse",
                 catalog,
                 starting_address=resolved.get("address") or start,
@@ -213,6 +213,9 @@ def traverse(
                 excluded=[{"ref": seed, "reason": f"not known to participant {participant}"} for seed in unknown_seeds],
                 participant=participant,
             )
+            if format == "package":
+                result["context_package"] = _context_package(catalog, resolved, [], [], max_assertions)
+            return result
     allowed_bases = set(bases) if bases is not None else set(DEFAULT_BASES)
     if include_co_occurrence:
         allowed_bases.add("co_occurrence")

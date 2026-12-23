@@ -2,7 +2,7 @@
 
 ## Current milestone and objective
 
-Milestone 1 implementation baseline is active. Registered contexts can be rendered, resumed, and versioned, and a World can be addressed and walked without a second knowledge graph. See `docs/navigation.md` and `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`. Graph-aware world engine milestones G1 (graph abstraction seam), G2 (participant epistemics), G3 (context-package mode), and G4 (MCP exposure of navigate) are implemented; G1+G2 merged on `main` (PR #44, commit `a8116e9`), G3 on PR #46 (`feat/context-package-mode`), G4 stacked on `feat/navigate-mcp`. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity; next roadmap items are G5 (The Last Observatory PoC) and G6 (LadybugDB backend, optional).
+Milestone 1 implementation baseline is active. Registered contexts can be rendered, resumed, and versioned, and a World can be addressed and walked without a second knowledge graph. See `docs/navigation.md` and `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`. Graph-aware world engine milestones G1 (graph abstraction seam, PR #44), G2 (participant epistemics, PR #44), G3 (context-package mode, PR #46), and G4 (MCP exposure of navigate, PR #47) are all merged on `main`. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity; next roadmap items are G5 (The Last Observatory PoC) and G6 (LadybugDB backend, optional).
 
 ## Current implementation state
 
@@ -25,7 +25,8 @@ Milestone 1 implementation baseline is active. Registered contexts can be render
 
 ## Recently completed work
 
-- G3 context-package mode (branch `feat/context-package-mode`): `traverse --format package` emits a bounded `context_package` document (`anchor`, `world_slice`, `budget_used`, `exclusions`/`dropped`, `state_fingerprint`); `--max-entities`/`--max-assertions` budgets with explicit drop accounting (seeds always kept); `state_fingerprint` from catalog digests for staleness. `src/worldgen/navigation/engine.py` (`_fit_traverse_budget`, `_context_package`, `_budget_used`), CLI flags, `docs/navigation.md`, `tests/test_context_package.py` (8 tests). 397 tests pass.
+- G4 MCP exposure of navigate (PR #47, merged): `worldgen mcp PATH` serves locate/traverse (incl. package mode, participant filter, budgets, backend)/focus/compare/reflect/simulate as MCP tools over stdio or HTTP. `src/worldgen/mcp_server.py` (WorldSession, build_server on mcp SDK 2.x MCPServer), `worldgen mcp` CLI command, `mcp` optional extra (also in dev group for CI), `docs/navigation.md` MCP section, `tests/test_mcp_server.py` (10 tests). 407 tests pass.
+- G3 context-package mode (PR #46, merged): `traverse --format package` emits a bounded `context_package` document (`anchor`, `world_slice`, `budget_used`, `exclusions`/`dropped`, `state_fingerprint`); `--max-entities`/`--max-assertions` budgets with explicit drop accounting (seeds always kept); `state_fingerprint` from catalog digests for staleness. `src/worldgen/navigation/engine.py` (`_fit_traverse_budget`, `_context_package`, `_budget_used`), CLI flags, `docs/navigation.md`, `tests/test_context_package.py` (8 tests). 397 tests pass.
 - G1 graph abstraction seam (branch `feat/graph-backend`, PR #44): `src/worldgen/graph.py` (GraphBackend protocol, FilesystemGraph, SqliteGraph, open_graph), `edges` table in the SQLite index, `traverse(graph=...)` injection, `navigate traverse --backend`, `tests/test_graph.py` (8 tests incl. cross-backend edge-set and traverse equality), ADR 0008. Demo world index regenerated.
 - G2 participant epistemics (branch `feat/participant-epistemics`): `Participant` and `Knowledge` record kinds (`participants/`, `knowledge/`), referential integrity for `participant_id`/`target_id`/`via_evidence_ids`/`contradicted_by`, `src/worldgen/epistemics.py` (`known_subgraph`, `knowledge_for`), `traverse --participant` restricting to the known subgraph with `not known to participant` exclusions, `participant`/`knowledge` address types, `tests/test_epistemics.py` (8 tests). Contract doc updated. 389 tests pass.
 
@@ -72,11 +73,14 @@ Milestone 1 implementation baseline is active. Registered contexts can be render
 
 ## Immediate next steps
 
-1. Add a `prepare-context` recipe that calls the registry service and writes a normal recipe execution record.
-2. Implement one real `KVCacheBackend` only where the engine exposes a probeable cache; keep metadata-only as the default.
-3. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
-4. Add staged-write strategy for recipe mutation safety.
-5. Navigation follow-ups that are not part of WNAS v1: a navigation recipe, token-budget estimates grounded in a real tokenizer, and Chronos-driven revalidation. The session change report already names registry actions through `plan_temporal_actions`.
+1. G5: The Last Observatory PoC (exploration doc §9) — second world, first with participant epistemics; spans worldgen (world records), storygen (story + compile), zachs-assistant (participant harness).
+2. G6 (optional): LadybugDB graph backend — only when G1's in-process limits are felt.
+3. Add a `prepare-context` recipe that calls the registry service and writes a normal recipe execution record.
+4. Implement one real `KVCacheBackend` only where the engine exposes a probeable cache; keep metadata-only as the default.
+5. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
+6. Add staged-write strategy for recipe mutation safety.
+7. Navigation follow-ups that are not part of WNAS v1: a navigation recipe, token-budget estimates grounded in a real tokenizer, and Chronos-driven revalidation. The session change report already names registry actions through `plan_temporal_actions`.
+8. Consume the new agent-facing surfaces: wire `worldgen mcp` or `traverse --format package` into session bootstrap / recall (closes the si-009 write-only pipeline loop for worldgen).
 
 Development delivery convention: substantive work always goes through a feature branch + PR to `main` (`AGENTS.md`, `.pattern/context/conventions.md`).
 

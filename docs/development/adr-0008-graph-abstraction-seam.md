@@ -23,3 +23,13 @@ The graph-aware world engine exploration (`exploration-narrative-universe-engine
 - The demo world's committed `world.db` changed (new table); regenerated via `task demo:rebuild`.
 - Future backends (e.g. LadybugDB, milestone G6) implement the same protocol and must satisfy the identical-edge-set contract.
 - The `edges` table is rebuilt wholesale on every `rebuild_index` call — consistent with the existing determinism story (`rebuild.sh`).
+
+## Update: G6 LadybugDB backend (2026-12-23)
+
+Milestone G6 implemented `LadybugGraph` as a third backend behind the same protocol:
+
+- **Optional extra `worldgen[graph]`** (PyPI package `ladybug>=0.24`, the active community fork of archived Kuzu). Absent package raises `ImportError` with install guidance; tests skip via `pytest.importorskip`.
+- **Materialization**: the World is loaded into an embedded Ladybug database at `indexes/ladybug/world.lbug` (Entity node table + `relates` relationship table carrying the full edge payload: relationship id/type/basis/status/evidence ids/followed direction).
+- **Idempotent rebuild**: the database directory is wiped and re-materialized on every instantiation — the graph is a derived projection, filesystem records stay canonical (decision 1 above).
+- **Ladybug parser constraint**: the openCypher parser only accepts single-pattern `MATCH` with parameters (multi-pattern `MATCH (a), (b) WHERE ...` with `$params` fails to parse). Edge loading chains `MATCH (a:Entity {id: $start}) WITH a MATCH (b:Entity) WHERE b.id = '<literal>'` — worldgen record ids are hex-suffixed and quote-free, so literal interpolation is safe; edge properties remain parameters.
+- **Contract**: identical edge sets vs `FilesystemGraph`/`SqliteGraph` and identical `traverse` results, verified on the home-infra fixture and the real home-network world (20 nodes / 26 edges, exact match). `navigate traverse --backend ladybug` selects it.

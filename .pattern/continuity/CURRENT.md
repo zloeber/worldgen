@@ -2,7 +2,7 @@
 
 ## Current milestone and objective
 
-Milestone 1 implementation baseline is active. Registered contexts can be rendered, resumed, and versioned, and a World can be addressed and walked without a second knowledge graph. See `docs/navigation.md` and `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`. Graph-aware world engine milestones G1 (graph abstraction seam, PR #44), G2 (participant epistemics, PR #44), G3 (context-package mode, PR #46), and G4 (MCP exposure of navigate, PR #47) are all merged on `main`. G5 (The Last Observatory PoC) is implemented on branch `feat/g5-last-observatory` (PR #49, open): a second world exercising participant epistemics end-to-end — divergent knowledge overlays, secret islands gated by overlay reachability, belief conflicts with `contradicted_by`, and two agent runs (goal-oriented vs self-directed) whose discovery diverges. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity; next roadmap items are merging PR #49 and G6 (LadybugDB backend, optional).
+Milestone 1 implementation baseline is active. Registered contexts can be rendered, resumed, and versioned, and a World can be addressed and walked without a second knowledge graph. See `docs/navigation.md` and `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`. Graph-aware world engine milestones G1 (graph abstraction seam, PR #44), G2 (participant epistemics, PR #44), G3 (context-package mode, PR #46), G4 (MCP exposure of navigate, PR #47), and G5 (The Last Observatory PoC, PR #49) are all merged on `main`. G6 (LadybugDB graph backend) is implemented on branch `feat/g6-ladybug-backend`: `LadybugGraph` materializes a World into an embedded LadybugDB (`indexes/ladybug/world.lbug`), optional `worldgen[graph]` extra, identical-edge-set contract verified. The si-009 consumption loop is closed externally: the Hermes zachs-assistant profile runs `worldgen mcp` against the home-network world as a stdio MCP server. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity; next roadmap items are G7 (engagement indicators) and the remaining next-steps below.
 
 ## Current implementation state
 
@@ -73,8 +73,8 @@ Milestone 1 implementation baseline is active. Registered contexts can be render
 
 ## Immediate next steps
 
-1. G5: The Last Observatory PoC (exploration doc §9) — second world, first with participant epistemics; spans worldgen (world records), storygen (story + compile), zachs-assistant (participant harness).
-2. G6 (optional): LadybugDB graph backend — only when G1's in-process limits are felt.
+1. G5: The Last Observatory PoC (exploration doc §9) — done, PR #49 merged.
+2. G6 (optional): LadybugDB graph backend — implemented on `feat/g6-ladybug-backend` (`LadybugGraph`, `worldgen[graph]` extra, `--backend ladybug`).
 3. Add a `prepare-context` recipe that calls the registry service and writes a normal recipe execution record.
 4. Implement one real `KVCacheBackend` only where the engine exposes a probeable cache; keep metadata-only as the default.
 5. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.

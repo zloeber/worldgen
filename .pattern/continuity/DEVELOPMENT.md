@@ -266,3 +266,12 @@ Primary references:
 - Engine fix: `traverse --format package --participant <unknown-anchor>` now emits a `context_package` document on the unknown-seed early return instead of dropping it.
 - Tests: `tests/test_observatory.py` (9 tests). 416 total pass. Downstream consumer: storygen `build_observatory_story.py` (26-passage branching story, SugarCube 2 HTML, both endings reachable).
 - Path portability: no hardcoded machine paths; worldgen resolves `src/` repo-relative or via `WORLDGEN_SRC`, storygen resolves the sibling checkout or `WORLDGEN_REPO`/`WORLDGEN_SRC` env.
+
+## 2026-12-23 — G6 LadybugDB graph backend
+
+- Third `GraphBackend` implementation: `LadybugGraph` (`src/worldgen/graph.py`) materializes a World into an embedded LadybugDB property graph at `indexes/ladybug/world.lbug` (Entity node table + `relates` relationship table with full edge payload). Optional extra `worldgen[graph]` (PyPI `ladybug>=0.24`, community fork of archived Kuzu); also in the dev group for CI.
+- Identical-edge-set contract vs `FilesystemGraph`/`SqliteGraph` enforced by tests; verified on the home-infra fixture and the real home-network world (20 nodes / 26 edges, exact match; identical `traverse` path/visited/excluded).
+- Idempotent rebuild: the database directory is wiped and re-materialized on every instantiation — derived projection, filesystem stays canonical (ADR 0008 decision 1). Re-instantiation on an existing DB previously collided on primary keys; fixed by wipe-on-init.
+- Ladybug openCypher parser constraint discovered: only single-pattern `MATCH` accepts `$params` (multi-pattern `MATCH (a), (b) WHERE ...` and dual prop-map `MATCH (a {id:$x}), (b {id:$y})` both fail to parse). Edge loading chains `MATCH (a:Entity {id: $start}) WITH a MATCH (b:Entity) WHERE b.id = '<literal>' CREATE (a)-[:relates {...}]->(b)`; worldgen record ids are hex-suffixed and quote-free so literal interpolation is safe, edge properties stay parameters.
+- CLI: `navigate traverse --backend ladybug` (Choice extended). `open_graph(world, catalog, backend="ladybug")`. Docs: `docs/navigation.md` "Graph backends" section; ADR 0008 updated with G6 addendum.
+- Tests: `tests/test_graph.py` +6 Ladybug tests (edge-set equality, DB file materialization, deterministic rebuild, inactive/self-loop/dangling edge skipping, open_graph dispatch, traverse equality). 422 total pass.

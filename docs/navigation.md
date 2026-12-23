@@ -44,6 +44,22 @@ uv run worldgen navigate reflect ./world entity/e-backup
 
 Add `--json` for the machine-readable result. The `execution.strategy` field is `deterministic`, `model-assisted`, or `deterministic_fallback`.
 
+### Graph backends (G1, G6)
+
+`navigate traverse --backend` selects the graph projection used for traversal. All backends must produce identical edge sets for the same World (tested), so traversal behavior never depends on the choice:
+
+| Backend | How it works | Requirements |
+| --- | --- | --- |
+| `filesystem` (default) | Builds adjacency in memory from catalog Relationship records. | None. |
+| `sqlite` | Reads the `edges` table rebuilt by `worldgen index`; falls back to filesystem when the index is absent. | `worldgen index` run at least once. |
+| `ladybug` | Materializes the World into an embedded LadybugDB property graph at `indexes/ladybug/world.lbug` and serves adjacency via openCypher. The database is a derived projection: it is wiped and rebuilt from filesystem records on every instantiation, so re-runs are idempotent. | Optional `graph` extra: `uv pip install 'worldgen[graph]'` (PyPI package `ladybug`). |
+
+```bash
+uv run worldgen navigate traverse ./world entity/e-nas --depth 2 --backend ladybug --json
+```
+
+LadybugDB is the active community fork of the archived Kuzu project (MIT, embedded, serverless). It is optional by design: filesystem records stay canonical, and the graph is always rebuildable. See ADR 0008.
+
 ### Context packages (G3)
 
 `traverse --format package` emits a `context_package` document: a bounded, self-describing slice of the World ready for injection into an agent prompt or story context. It is the generalized form of compiled Contexts — anchored at any address instead of explicit entity ids.

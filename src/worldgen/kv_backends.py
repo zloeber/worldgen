@@ -45,7 +45,7 @@ def _http_json(url: str, *, method: str = "GET", payload: dict[str, Any] | None 
         method=method,
         headers={"Content-Type": "application/json"} if data else {},
     )
-    with urllib.request.urlopen(request, timeout=_TIMEOUT) as response:  # noqa: S310 - local/LAN inference servers
+    with urllib.request.urlopen(request, timeout=_TIMEOUT) as response:  # nosec B310 - local/LAN inference servers
         body = response.read().decode("utf-8")
     return json.loads(body) if body else {}
 

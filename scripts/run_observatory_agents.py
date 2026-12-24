@@ -31,7 +31,10 @@ _WORLDGEN_SRC = Path(os.environ.get("WORLDGEN_SRC") or Path(__file__).resolve().
 if str(_WORLDGEN_SRC) not in sys.path:
     sys.path.insert(0, str(_WORLDGEN_SRC))
 
+from worldgen.engagement import engagement_report  # noqa: E402
+from worldgen.goals import create_goal, revise_goal  # noqa: E402
 from worldgen.navigation.engine import compare, locate, reflect, traverse  # noqa: E402
+from worldgen.navigation.session import complete_session, remember, start_session  # noqa: E402
 from worldgen.utils import write_json  # noqa: E402
 
 STORY_ID = "last-observatory"
@@ -134,10 +137,26 @@ def run_goal_oriented(world: Path) -> AgentRun:
     )
     pid = "p-agent-goal"
 
+    # Canonical navigation session: the run's event log lives on disk too.
+    session = start_session(world, task="find out what happened, fastest", agent=pid)
+    run.log("session_start", {"session_id": session["id"]})
+
+    # Self-directed objective as a Goal record (G7): the world doesn't validate
+    # it; the participant's history does.
+    goal = create_goal(
+        world,
+        participant_id=pid,
+        title="Identify what happened at the observatory, fastest path",
+        rationale="goal-oriented run: minimize steps to a complete account",
+        target_ids=["e-the-flood"],
+    )
+    run.log("create_goal", {"goal_id": goal["id"]})
+
     # Step 1: locate the event.
     loc = locate(world, "the flood", limit=3)
     run.log("locate", {"query": "the flood", "destination": loc.get("destination", {}).get("address")})
     anchor = "entity/e-the-flood"
+    remember(world, session["id"], loc)
 
     # Step 2: traverse the public graph with the goal overlay, package format.
     pkg = traverse(world, anchor, depth=3, format="package", participant=pid, max_entities=30)
@@ -186,7 +205,19 @@ def run_goal_oriented(world: Path) -> AgentRun:
         "water was coming and stayed to finish the conversation."
     )
     revised["body"]["confidence"] = 0.85
+    write_json(world / "proposals" / f"{revised['id']}.json", revised)
     run.log("revise_hypothesis", {"id": revised["id"], "confidence": 0.85})
+
+    # The goal record is revised too (G7): the objective sharpened as the
+    # investigation progressed. Append-only history.
+    goal_successor = revise_goal(
+        world,
+        goal["id"],
+        title="Reconstruct the array re-aim and the director's final hours",
+        rationale="hypothesis revised: the flood was cover for a deliberate re-aim",
+        target_ids=["e-the-flood", "e-radio-mast", "e-data-core"],
+    )
+    run.log("revise_goal", {"goal_id": goal_successor["id"], "from": goal["id"]})
 
     # Step 7: the data core island. The goal agent doesn't know Halloran, so it
     # hunts the evidence trail. Locating ev-survey-log seeds the data core through
@@ -244,6 +275,9 @@ def run_goal_oriented(world: Path) -> AgentRun:
     write_json(world / "proposals" / f"{prop['id']}.json", prop)
     run.contribute("Proposal", prop)
 
+    # Close the session and the goal: the run is complete.
+    complete_session(world, session["id"])
+    run.log("session_complete", {"session_id": session["id"]})
     return run
 
 
@@ -258,6 +292,10 @@ def run_self_directed(world: Path) -> AgentRun:
     )
     pid = "p-agent-free"
 
+    # Canonical navigation session (G7): free exploration gets an event log too.
+    session = start_session(world, task="free exploration of the observatory", agent=pid)
+    run.log("session_start", {"session_id": session["id"]})
+
     # Step 1: start where the overlay starts — Halloran.
     pkg = traverse(world, "entity/e-halloran", depth=2, format="package", participant=pid, max_entities=20)
     ents = [e["id"] for e in package_entities(pkg)]
@@ -266,7 +304,16 @@ def run_self_directed(world: Path) -> AgentRun:
     if "a-secret-moved" in asserts and "a-secret-moved" not in run.secrets_found:
         run.secrets_found.append("a-secret-moved")
 
-    # Step 2: goal record — what am I doing here?
+    # Step 2: goal record — what am I doing here? (G7: real Goal records with
+    # rationale, created and revised as exploration proceeds.)
+    goal = create_goal(
+        world,
+        participant_id=pid,
+        title="Figure out what Halloran built under the dome apron",
+        rationale="started from the only thing I know: Halloran",
+        target_ids=["e-halloran"],
+    )
+    run.log("create_goal", {"goal_id": goal["id"]})
     run.hypothesize(
         "Halloran built something under the dome apron. The data core is in it. "
         "Find out what the core holds and why it was moved before the flood.",
@@ -366,7 +413,18 @@ def run_self_directed(world: Path) -> AgentRun:
         "director told him to. The mast's signal is a response. Voss is under the foundation."
     )
     first["body"]["confidence"] = 0.8
+    write_json(world / "proposals" / f"{first['id']}.json", first)
     run.log("revise_hypothesis", {"id": first["id"], "confidence": 0.8})
+
+    # The goal record broadens as the exploration did (G7).
+    goal_successor = revise_goal(
+        world,
+        goal["id"],
+        title="Map all four knowledge islands of the observatory",
+        rationale="Halloran's apron led to the core, the core to the director, the director to the flood",
+        target_ids=["e-data-core", "e-observatory", "e-first-keeper", "e-the-signal"],
+    )
+    run.log("revise_goal", {"goal_id": goal_successor["id"], "from": goal["id"]})
 
     # Step 11: contribute a goal record + proposal.
     goal_prop = {
@@ -390,6 +448,9 @@ def run_self_directed(world: Path) -> AgentRun:
     write_json(world / "proposals" / f"{goal_prop['id']}.json", goal_prop)
     run.contribute("Proposal", goal_prop)
 
+    # Close the session (G7): free exploration ends with a completed session.
+    complete_session(world, session["id"])
+    run.log("session_complete", {"session_id": session["id"]})
     return run
 
 
@@ -402,6 +463,10 @@ def main() -> None:
     goal_run = run_goal_oriented(world)
     free_run = run_self_directed(world)
 
+    # G7 engagement report: deterministic indicators derived from the records
+    # both runs just wrote (sessions, goals, hypotheses, overlay).
+    engagement = engagement_report(world)
+
     out = {
         "world": str(world),
         "story_id": STORY_ID,
@@ -410,6 +475,7 @@ def main() -> None:
         "free_run_events": free_run.events,
         "goal_run_hypotheses": goal_run.hypotheses,
         "free_run_hypotheses": free_run.hypotheses,
+        "engagement": engagement,
     }
     report_path = world / "navigation" / "agent-runs.json"
     report_path.parent.mkdir(parents=True, exist_ok=True)
@@ -420,6 +486,11 @@ def main() -> None:
             f"  {ind['run']}: {ind['steps']} steps, {ind['hypotheses']} hypotheses, "
             f"{ind['contributions']} contributions, secrets: {ind['secrets_found']}"
         )
+    print(
+        f"  engagement: {len(engagement['sessions'])} sessions, "
+        f"{engagement['goals']['goals']} goals ({engagement['goals']['revisions']} revisions), "
+        f"{engagement['overlay']['knowledge_records']} knowledge records"
+    )
 
 
 if __name__ == "__main__":

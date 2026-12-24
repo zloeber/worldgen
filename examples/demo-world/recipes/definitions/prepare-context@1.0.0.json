@@ -1,0 +1,77 @@
+{
+  "applicable_record_kinds": [
+    "Context",
+    "Entity",
+    "Proposal",
+    "World"
+  ],
+  "depends_on": [
+    "ingest-source"
+  ],
+  "deterministic_operations": [
+    "register or reuse a context manifest by name and composition",
+    "render semantic inputs and compute semantic/rendered/cache-compatibility fingerprints",
+    "probe the configured KV backend and record its report"
+  ],
+  "evidence_and_provenance_requirements": [
+    "record source revisions and fingerprints in the manifest",
+    "record the KV backend capabilities and report in the execution outputs"
+  ],
+  "execution_metadata_requirements": [
+    "execution id",
+    "input snapshot",
+    "fingerprints and cache report"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [
+      "deterministic registry metadata"
+    ],
+    "requires_human_review": []
+  },
+  "id": "prepare-context",
+  "implementation_status": "implemented",
+  "inputs": {
+    "optional": [
+      "domain",
+      "project",
+      "agent",
+      "task",
+      "compiled_context_id",
+      "entity_ids",
+      "construct_ids",
+      "include_world_definition",
+      "note",
+      "model",
+      "tokenizer",
+      "inference_config",
+      "kv_backend"
+    ],
+    "required": [
+      "name"
+    ]
+  },
+  "model_assisted_operations": [],
+  "name": "Prepare context",
+  "outputs": [
+    "Context Registry manifest (context_registry/<id>.json)",
+    "preparation fingerprints and cache report"
+  ],
+  "prerequisites": [
+    "world package initialized",
+    "for entity_ids/construct_ids: those records exist"
+  ],
+  "purpose": "Register a context in the Context Registry and prepare it (render, fingerprint, probe the KV backend), recording a normal recipe execution.",
+  "reproducibility": {
+    "deterministic": true,
+    "notes": "Identical world state, composition, and model/tokenizer fingerprints produce identical manifests."
+  },
+  "side_effects_and_mutations": [
+    "writes context_registry/<id>.json and context_registry/versions/ snapshots on semantic change",
+    "does not modify canonical records"
+  ],
+  "validation_requirements": [
+    "registered context passes registry manifest validation",
+    "composition references existing records"
+  ],
+  "version": "1.0.0"
+}

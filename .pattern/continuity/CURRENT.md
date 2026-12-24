@@ -2,12 +2,17 @@
 
 ## Current milestone and objective
 
-Milestone 1 implementation baseline is active. Registered contexts can be rendered, resumed, and versioned, and a World can be addressed and walked without a second knowledge graph. See `docs/navigation.md` and `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`. Graph-aware world engine milestones G1 (graph abstraction seam, PR #44), G2 (participant epistemics, PR #44), G3 (context-package mode, PR #46), G4 (MCP exposure of navigate, PR #47), G5 (The Last Observatory PoC, PR #49), and G6 (LadybugDB graph backend, PR #50) are all merged on `main`. G7 (engagement indicators + self-directed Goal records) is implemented on branch `feat/g7-engagement-indicators`: `worldgen navigate engage` derives deterministic behavioral indicators from sessions/playthroughs/goals/hypotheses/overlays; Goal records are participant-owned append-only objectives with rationale. The si-009 consumption loop is closed externally: the Hermes zachs-assistant profile runs `worldgen mcp` against the home-network world as a stdio MCP server. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity; next roadmap items are the remaining next-steps below.
+Milestone 1 implementation baseline is active. Registered contexts can be rendered, resumed, and versioned, and a World can be addressed and walked without a second knowledge graph. See `docs/navigation.md` and `docs/superpowers/specs/2026-12-03-context-registry-resume-design.md`. Graph-aware world engine milestones G1 (graph abstraction seam, PR #44), G2 (participant epistemics, PR #44), G3 (context-package mode, PR #46), G4 (MCP exposure of navigate, PR #47), G5 (The Last Observatory PoC, PR #49), and G6 (LadybugDB graph backend, PR #50) are all merged on `main`. G7 (engagement indicators + self-directed Goal records) is implemented on branch `feat/g7-engagement-indicators`: `worldgen navigate engage` derives deterministic behavioral indicators from sessions/playthroughs/goals/hypotheses/overlays; Goal records are participant-owned append-only objectives with rationale. The si-009 consumption loop is closed externally: the Hermes zachs-assistant profile runs `worldgen mcp` against the home-network world as a stdio MCP server, and the in-repo `bootstrap` surface (`worldgen navigate bootstrap`, MCP `bootstrap` tool) is the wake-up document for session bootstrap and recall. Current objective is to evolve implementation safely while preserving local-first determinism, provenance boundaries, and recipe/contract integrity; next roadmap items are the remaining next-steps below.
 
 ## Current implementation state
 
 - World package initialization, source ingestion, validation, indexing, and proposal generation are implemented.
-- Recipe system is implemented for catalog/contract/composition. Implemented recipes: `seed-foundation`, `ingest-source`, `discover-domains`, `characterize-world`, `apply-template`, `discover-constructs`, `compile-context`. The rest (for example `reconcile-claims`, `identify-gaps`) are planned placeholders.
+- Recipe system is implemented for catalog/contract/composition. Implemented recipes: `seed-foundation`, `ingest-source`, `discover-domains`, `characterize-world`, `apply-template`, `discover-constructs`, `compile-context`, `reconcile-claims`, `prepare-context`, `navigate-context`. The rest (for example `identify-gaps`, `resolve-identities`, `discover-relationships`) are planned placeholders.
+- Recipe mutations are staged: `src/worldgen/staging.py` buffers writes in an overlay, validates against the World contract, then commits; failures roll back to a byte snapshot (`staged_operation`, `StagedWrite`, `snapshot_world`, `restore_snapshot`).
+- `reconcile-claims` (`src/worldgen/reconcile.py`) groups assertions by (subject, predicate) and emits `evidence_review` proposals for exact-object conflicts and temporal supersessions (expired `valid_until` with a newer valid assertion). Accepting a supersession proposal is the human-governed step that marks the older assertion `superseded` with lineage; conflict proposals carry no canonical side effect.
+- Real KV cache backends (`src/worldgen/kv_backends.py`): `openai-prefix` (liveness via `GET /v1/models`; residency only via an explicit probe hook, otherwise `cached=False`) and `lmcache` (stores and probes the LMCache block reference). Probe-only; metadata-only remains the default. `register_backend` accepts named instances. Chronos-driven revalidation: `revalidate_world` + `worldgen registry revalidate` probe every manifest read-only and persist changed live fields.
+- Token estimates are grounded in a resolved tokenizer (`src/worldgen/tokens.py`: explicit → tiktoken → calibrated fallback, labeled with method/estimated). Used by `navigate-context`, the navigation engine's budget fitting, and `context_package.token_estimate`.
+- Session bootstrap: `bootstrap()` / `worldgen navigate bootstrap` / MCP `bootstrap` tool produce the wake-up document — session position, bounded context package (with token estimate), outstanding questions, discoveries, registry revalidation signals, and planned temporal actions. `session_changes` folds registry staleness and expiry into the change report.
 - World characterization (`world.json` `definition`), bundled/local templates (`home-infrastructure`), semantic construct discovery, typed `review accept|reject`, and deterministic Context compilation (`contexts/<id>.json` + `.md`) are implemented and covered by an offline home-infrastructure end-to-end test. See `docs/characterization-and-context.md`.
 - Click CLI supports world operations, recipe lifecycle commands, and `explore-ui` (local World Explorer; optional `explorer` extra).
 - World scaffolding convention: `init_world` writes a convention `.gitignore` (tracks `sources/raw/`, ignores the regenerable corpus) and an executable `rebuild.sh` that wipes corpus + manifests + ingest log, re-ingests every recorded raw source deterministically, rebuilds the index, and validates. See `src/worldgen/scaffold.py`.
@@ -56,32 +61,31 @@ Milestone 1 implementation baseline is active. Registered contexts can be render
 
 ## Known limitations
 
-- Multi-file recipe mutations are not yet transactional.
+- Multi-file recipe mutations are staged at the recipe boundary (`src/worldgen/staging.py`); external-service failures mid-flight (LiteLLM) can still leave partial state before the commit.
 - Identity resolution remains heuristic and conservative.
 - Planned model-assisted recipes other than optional ingest interpretation, characterization wording, and construct discovery are not implemented. Context compilation is deterministic only.
-- The Context Registry has no recipe, no Explorer page, and no live KV backend. Scope labels are not an access-control policy. Surveyed engines are documentation (`probed: false`).
-- Conflicting assertions are surfaced in Contexts but not resolved (`reconcile-claims` is planned).
+- The Context Registry has no Explorer page. Scope labels are not an access-control policy. `openai-prefix` cannot confirm prefix residency without a deployment probe hook; LMCache residency depends on the store.
+- Conflicting assertions are surfaced in Contexts; `reconcile-claims` proposes resolutions but acceptance remains human-governed.
 - Task matching is lexical plus graph proximity; there is no semantic search.
 - Explorer is local-only with no authentication; it defaults to `127.0.0.1`. Binding a public interface exposes accept/reject and compile actions.
 - The Explorer has no recipe-run UI and no whole-World graph by design.
 
 ## Open questions
 
-- How to stage/commit multi-file recipe writes safely while staying filesystem-native?
-- Which reconciliation recipe (`reconcile-claims` vs. identity improvements) should be prioritized next?
-- Which real KV backend should be wired first, given that every surveyed engine still requires an exact token prefix and most cannot return a durable cache handle?
+- Which reconciliation improvements come next: `identify-gaps` consuming reconciliation output, identity resolution, or relationship discovery?
+- Should the LMCache/OpenAI-prefix probes grow a shared deployment probe spec (header vs. path convention) so more engines report true residency?
 
 ## Immediate next steps
 
 1. G5: The Last Observatory PoC (exploration doc §9) — done, PR #49 merged.
 2. G6 (optional): LadybugDB graph backend — done, PR #50 merged (`LadybugGraph`, `worldgen[graph]` extra, `--backend ladybug`).
 3. G7: Engagement indicators + self-directed goals — implemented on `feat/g7-engagement-indicators` (`navigate engage`, Goal records, observatory harness integration).
-4. Add a `prepare-context` recipe that calls the registry service and writes a normal recipe execution record.
-5. Implement one real `KVCacheBackend` only where the engine exposes a probeable cache; keep metadata-only as the default.
-6. Implement `reconcile-claims` recipe with explicit conflict/supersession proposal outputs.
-7. Add staged-write strategy for recipe mutation safety.
-8. Navigation follow-ups that are not part of WNAS v1: a navigation recipe, token-budget estimates grounded in a real tokenizer, and Chronos-driven revalidation. The session change report already names registry actions through `plan_temporal_actions`.
-9. Consume the new agent-facing surfaces: wire `worldgen mcp` or `traverse --format package` into session bootstrap / recall (closes the si-009 write-only pipeline loop for worldgen).
+4. `prepare-context` recipe — done: calls the registry services (`create_context` + `prepare_context` with a configurable KV backend) and writes a normal recipe execution record.
+5. Real `KVCacheBackend` — done: `openai-prefix` and `lmcache` probeable backends (`src/worldgen/kv_backends.py`), metadata-only stays the default.
+6. `reconcile-claims` recipe — done: explicit conflict + temporal-supersession `evidence_review` proposals; acceptance is the human-governed supersession step.
+7. Staged-write strategy — done: `src/worldgen/staging.py` overlay + contract validation + byte-snapshot rollback; failed recipes leave canonical files untouched.
+8. Navigation follow-ups — done: `navigate-context` recipe, tokenizer-grounded token estimates (`src/worldgen/tokens.py`, used by budget fitting and `context_package.token_estimate`), Chronos-driven revalidation (`revalidate_world`, `worldgen registry revalidate`, `revalidate` temporal action).
+9. Session-bootstrap consumption wiring — done: `bootstrap()` / `worldgen navigate bootstrap` / MCP `bootstrap` tool; session change reports fold registry staleness/expiry and planned temporal actions. Consumer-side adoption (Hermes profile session bootstrap calling `bootstrap`) is the remaining external step.
 
 Development delivery convention: substantive work always goes through a feature branch + PR to `main` (`AGENTS.md`, `.pattern/context/conventions.md`).
 

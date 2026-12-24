@@ -1475,6 +1475,8 @@ def _context_package(
     max_assertions: int | None,
 ) -> dict[str, Any]:
     """Generalized ``materialize_context``: a bounded, self-describing slice for agent prompts."""
+    from ..tokens import estimate
+
     entity_ids = sorted(
         {
             ident
@@ -1507,6 +1509,20 @@ def _context_package(
     kept_evidence = [record for record in evidence_records if record["id"] in evidence_ids]
     world = catalog.world
     definition = world.get("definition") if isinstance(world.get("definition"), dict) else None
+    token_estimate = estimate(
+        json.dumps(
+            {
+                "world_slice": {
+                    "entities": entities,
+                    "relationships": relationships,
+                    "assertions": assertions,
+                    "evidence": kept_evidence,
+                },
+                "world_definition": definition,
+            },
+            sort_keys=True,
+        )
+    )
     return {
         "record_type": "context_package",
         "anchor": resolved,
@@ -1524,6 +1540,11 @@ def _context_package(
             "evidence": len(kept_evidence),
             "paths": len(kept),
             **({"max_assertions": max_assertions} if max_assertions is not None else {}),
+        },
+        "token_estimate": {
+            "tokens": token_estimate.tokens,
+            "method": token_estimate.method,
+            "estimated": token_estimate.estimated,
         },
         "exclusions": dropped_assertions,
         "state_fingerprint": catalog.fingerprint()[:16],
@@ -1554,12 +1575,14 @@ def _budget_used(kept: list[dict[str, Any]], max_entities: int | None, max_asser
 
 
 def _fit_budget(catalog: Catalog, entity_ids: list[str], token_budget: int) -> tuple[list[str], list[dict[str, Any]]]:
+    from ..tokens import estimate_record
+
     kept = []
     excluded = []
     spent = 0
     ordered = sorted(entity_ids)
     for entity_id in ordered:
-        cost = max(1, len(json.dumps(catalog.records[entity_id], sort_keys=True)) // 4)
+        cost = max(1, estimate_record(catalog.records[entity_id]).tokens)
         if spent + cost > token_budget:
             excluded.append({"ref": entity_id, "reason": f"token budget would exceed {token_budget}"})
             continue

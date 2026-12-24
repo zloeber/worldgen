@@ -9,6 +9,7 @@ from .address import AddressError, describe, format_address, parse_address, reso
 from .demo import run_scenario
 from .engine import compare, expand, focus, locate, materialize_context, reflect, simulate, traverse
 from .session import (
+    bootstrap,
     branch_session,
     checkpoint_session,
     complete_session,
@@ -25,6 +26,7 @@ from .session import (
 
 __all__ = [
     "AddressError",
+    "bootstrap",
     "branch_session",
     "checkpoint_session",
     "compare",

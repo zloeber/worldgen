@@ -33,6 +33,8 @@ uv run worldgen navigate describe ./world entity/e-nas --json
 | `navigate compare PATH LEFT RIGHT` | Shared records, omissions, and declared conflicts. An omission is not a conflict. |
 | `navigate simulate PATH CONTEXT SCENARIO` | A hypothetical registry branch. Canonical records stay put. |
 | `navigate reflect PATH LOCATION` | Recommendations. Nothing is accepted or rewritten. |
+| `navigate bootstrap PATH --task TASK` | The session-bootstrap document: position, context package, questions, revalidation signals. |
+| `navigate bootstrap PATH --session ID` | Resume a session: change report (relevant additions, registry staleness/expiry), outstanding questions, discoveries. |
 
 `locate` accepts `--model` and otherwise stays deterministic. Model suggestions that name an unknown id are discarded.
 
@@ -97,6 +99,26 @@ The package contains:
 
 Budgets (`--max-entities`, `--max-assertions`) reuse the Context compiler's limit semantics: paths are ranked by score first, then trimmed, with seeds always kept and every drop accounted for. `traverse` also accepts `--participant` to restrict the walk to a participant's known subgraph; unknown edges become exclusions rather than leaks.
 
+### Session bootstrap
+
+`navigate bootstrap` is the consumption surface for agent wake-up. It answers "what does this session need right now" in one document:
+
+```bash
+uv run worldgen navigate bootstrap ./world --task "Investigate NAS backup failures"
+uv run worldgen navigate bootstrap ./world --session <session-id>
+```
+
+With `--task`, a fresh session starts and the task is located against the World to produce the anchor. With `--session`, the session resumes and its change report (relevant additions since the last checkpoint, registry staleness, expiring manifests) is folded in. Either way the document contains:
+
+- `session` — id, task, agent, position, outstanding questions, discoveries.
+- `anchor` + `context_package` — the bounded walk for the current address (or the located anchor), with the same budget/exclusion semantics as `traverse --format package`, plus a `token_estimate` (`tokens`, `method`, `estimated`).
+- `registry_revalidation` — per-manifest probe results (prepared/stale/expired/reconstructable) and which manifests were refreshed.
+- `suggested_actions` — planned temporal actions from a `world_changed` event (plus `inspect`/`refresh` when manifests are stale or expiring).
+
+Token estimates are grounded in the resolved tokenizer: `tiktoken` when installed (`method: "tiktoken:<encoding>"`, exact), otherwise a calibrated whitespace/punctuation fallback (`method: "fallback-split"`, `estimated: true`). Budget fitting inside traversal uses the same tokenizer.
+
+The MCP server exposes the same surface as the `bootstrap` tool. Session bootstrap and recall integrations should call it (or `traverse --format package`) instead of reconstructing context from chat history.
+
 ## Sessions
 
 ```bash
@@ -143,6 +165,6 @@ worldgen mcp ./world                       # stdio
 worldgen mcp ./world --transport streamable-http
 ```
 
-Tools: `locate`, `traverse` (including `format="package"` for bounded context packages, plus `participant`, budgets, and backend selection), `focus`, `compare`, `reflect`, and `simulate`. Read-only tools are annotated `readOnlyHint`; `focus --apply` and `simulate` write (a compiled Context or a registry branch) and are annotated accordingly. Canonical records are never modified by reads.
+Tools: `locate`, `traverse` (including `format="package"` for bounded context packages, plus `participant`, budgets, and backend selection), `focus`, `compare`, `reflect`, `simulate`, and `bootstrap`. Read-only tools are annotated `readOnlyHint`; `focus --apply`, `simulate`, and `bootstrap` write (a compiled Context, a registry branch, or the session's own append-only files) and are annotated accordingly. Canonical records are never modified by reads.
 
 The server opens one World for its lifetime; the catalog is rebuilt per call, so records added while the server runs are picked up.

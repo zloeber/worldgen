@@ -39,15 +39,74 @@ _TEMPORAL_ACTIONS = {
     "context_expiring": ["inspect"],
     "simulation_created": ["branch"],
     "prewarm": ["prepare"],
+    "revalidate": ["inspect", "refresh"],
 }
 
 
 def plan_temporal_actions(event: dict[str, Any]) -> list[str]:
-    """Map a temporal event onto registry actions. No scheduler is required or contacted."""
+    """Map a temporal event onto registry actions. No scheduler is required or contacted.
+
+    A ``revalidate`` event (the Chronos-driven revalidation trigger) maps to
+    inspect-then-refresh: probe the manifest for drift, then persist the live
+    preparation and cache fields when the probe says they changed.
+    """
     kind = event.get("type") if isinstance(event, dict) else None
     if kind not in _TEMPORAL_ACTIONS:
         raise ValueError(f"unknown temporal event: {kind}")
     return list(_TEMPORAL_ACTIONS[kind])
+
+
+def _live_view(record: dict[str, Any]) -> dict[str, Any]:
+    """The mutable live view of a manifest; identity, fingerprints, and lineage are protected."""
+    return {
+        "preparation_status": record.get("preparation_status"),
+        "registry_status": record.get("registry_status"),
+        "inference": record.get("inference"),
+        "reality": record.get("reality"),
+        "cache_verified_at": (record.get("lifecycle") or {}).get("cache_verified_at"),
+    }
+
+
+def revalidate_world(world_path: Path, *, backend: KVCacheBackend | None = None) -> dict[str, Any]:
+    """Chronos-driven revalidation over every registered context.
+
+    For each manifest: probe (read-only) for drift, staleness, and expiry; when
+    the live fields changed, persist them with ``refresh``. Returns a per-context
+    report plus the planned actions from a ``world_changed`` temporal event.
+    """
+    world_path = Path(world_path)
+    contexts = []
+    refreshed: list[str] = []
+    for summary in list_contexts(world_path):
+        context_id = summary["id"]
+        before = _live_view(get_context_record(world_path, context_id))
+        probe = inspect_context(world_path, context_id, backend=backend)
+        # persist whenever the probe observed anything the manifest does not record yet
+        changed = (
+            probe.get("preparation_status") != before["preparation_status"]
+            or probe.get("cache_status") != (before["inference"] or {}).get("cache_status")
+            or probe.get("cache_reference") != (before["inference"] or {}).get("cache_reference")
+        )
+        if changed:
+            refresh_context(world_path, context_id, backend=backend)
+            refreshed.append(context_id)
+        contexts.append(
+            {
+                "id": context_id,
+                "preparation_status": probe.get("preparation_status"),
+                "registry_stale": probe.get("preparation_status") == "stale",
+                "expired": probe.get("expired"),
+                "reconstructable": probe.get("reconstructable"),
+                "cache_status": probe.get("cache_status"),
+                "manifest_updated": changed,
+            }
+        )
+    return {
+        "world_id": str(read_json(world_path / "world.json")["id"]),
+        "contexts": contexts,
+        "refreshed": refreshed,
+        "suggested_actions": plan_temporal_actions({"type": "world_changed"}),
+    }
 
 
 def create_context(

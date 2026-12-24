@@ -108,6 +108,15 @@ def _fixed_time(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("WORLDGEN_FIXED_TIME", NOW)
 
 
+@pytest.fixture(autouse=True)
+def _registered_backends():
+    from worldgen.kv_cache import _REGISTERED_BACKENDS, register_backend
+
+    register_backend(MemoryBackend())
+    yield
+    _REGISTERED_BACKENDS.pop("memory", None)
+
+
 def _entity(world: Path, eid: str, label: str) -> None:
     write_json(
         world / "entities" / f"{eid}.json",
@@ -687,3 +696,45 @@ def test_registry_extend_versions_and_show_cli(tmp_path: Path) -> None:
     assert missing.exit_code != 0
     head = json.loads(_invoke("registry", "show", str(world), context_id).output)
     assert head["lineage"]["version"] == 3
+
+
+def test_revalidate_world_probes_and_refreshes_stale_manifests(tmp_path: Path) -> None:
+    from worldgen.context_registry import revalidate_world
+
+    world = _world(tmp_path)
+    backend = MemoryBackend()
+    record = create_context(world, name="Ops", entity_ids=["e-nas"], include_world_definition=False)
+    prepare_context(world, record["id"], model="m", tokenizer="t", backend=backend)
+
+    # clean world: nothing refreshed
+    clean = revalidate_world(world, backend=backend)
+    assert [item["id"] for item in clean["contexts"]] == [record["id"]]
+    assert clean["contexts"][0]["preparation_status"] == "prepared"
+    assert clean["refreshed"] == []
+
+    # referenced input changes: manifest goes stale; revalidation persists the observation
+    _entity(world, "e-nas", "renamed-label")
+    stale = revalidate_world(world, backend=backend)
+    assert stale["contexts"][0]["registry_stale"] is True
+    assert stale["refreshed"] == [record["id"]]
+    assert stale["contexts"][0]["manifest_updated"] is True
+    refreshed = get_context_record(world, record["id"])
+    assert refreshed["preparation_status"] == "stale"
+    assert refreshed["lifecycle"]["cache_verified_at"]
+
+    result = _invoke("registry", "revalidate", str(world))
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    # The CLI run resolves the recorded "memory" backend fresh (empty store), so the
+    # cache reference probes as absent and the manifest refreshes again. That is the
+    # intended semantics: revalidation persists what the live probe observes.
+    assert payload["refreshed"] == [record["id"]]
+    assert payload["contexts"][0]["preparation_status"] == "stale"
+
+
+def test_revalidate_temporal_action_maps_to_inspect_and_refresh(tmp_path: Path) -> None:
+    from worldgen.context_registry import plan_temporal_actions
+
+    actions = plan_temporal_actions({"type": "revalidate"})
+    assert "inspect" in actions
+    assert "refresh" in actions

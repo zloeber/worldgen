@@ -73,24 +73,34 @@ Notes and scenarios that contain `api_key`, `secret`, `password`, or `token` ass
 
 ## Backends
 
-`KVCacheBackend` is synchronous: `capabilities`, `prepare`, `inspect`, `invalidate`, `release`. Only `metadata-only` is implemented. The others are a documentation survey (`probed: false` in `worldgen.kv_cache.CAPABILITY_MATRIX`). Every surveyed engine that can reuse KV state still requires an exact token prefix. None of them accepts an arbitrary KV fragment, and none of them should be treated as the owner of World knowledge.
+`KVCacheBackend` is synchronous: `capabilities`, `prepare`, `inspect`, `invalidate`, `release`. `metadata-only` is the default and always reports the cache absent. `openai-prefix` and `lmcache` are real probeable backends (`src/worldgen/kv_backends.py`), selected explicitly by name or registered via `register_backend` (test doubles, caller-provided engines). They are probe-only: Worldgen never stores KV bytes, only the engine's own handle. `prepare` never uploads prompt bytes.
+
+- `openai-prefix` probes liveness through `GET /v1/models` (endpoint from `WORLDGEN_KV_BASE_URL`). Cache residency is reported only through an explicit deployment probe hook; without one it reports `cached=False` with `compatible=None` — a live server is not a cache hit.
+- `lmcache` probes an LMCache store (endpoint from `WORLDGEN_LMCACHE_URL` or `LMCACHE_URL`), stores the block reference LMCache returns, and reports `cached=True` only when the live store confirms the reference is resident.
+
+Every surveyed engine that can reuse KV state still requires an exact token prefix. None of them accepts an arbitrary KV fragment, and none of them should be treated as the owner of World knowledge.
 
 | Backend | Cross-request | Cross-session | Survives restart | Explicit cache id | Shared prefix | Exact prefix |
 | --- | --- | --- | --- | --- | --- | --- |
-| metadata-only | no | no | no | no | no | n/a |
+| metadata-only (default) | no | no | no | no | no | n/a |
+| openai-prefix (probed) | deployment-dependent | no | no | engine handle | yes | yes |
+| lmcache (probed) | yes | yes, if the store retains blocks | yes, if the store retains blocks | LMCache block reference | yes | yes |
 | vLLM automatic prefix caching | yes, in-process | no | no | no | yes | yes |
 | SGLang RadixAttention | yes, in-process | no | no | no | yes | yes |
-| LMCache, when storage is configured | yes | deployment-dependent | yes, if the store retains blocks | token and model key, not a Worldgen id | yes | yes |
 | Ollama | while the model stays loaded | no addressable cache | no | no | indirect | yes |
 | Provider prompt caching | yes, inside the provider TTL | yes, inside the TTL | provider-owned | no portable handle | at a breakpoint or prefix | yes |
 
+## Revalidation
+
+`worldgen registry revalidate PATH` (service: `revalidate_world`) is the Chronos-driven revalidation pass: it probes every registered manifest read-only for drift, staleness, and expiry, persists changed live fields (`preparation_status`, cache fields, verification timestamp), and reports a per-context result plus planned actions. It never changes fingerprints, composition, scope, or lineage. `session_changes` folds the same signals into a resumed session's change report, and `plan_temporal_actions` maps a `revalidate` event to `inspect` + `refresh`.
+
 ## Temporal events
 
-`plan_temporal_actions` accepts a plain event and returns action names (`inspect`, `restore`, `prepare`, `branch`). It does not import a scheduler. Recognized types: `agent_waking`, `agent_dormant`, `world_changed`, `context_expiring`, `simulation_created`, `prewarm`. Dormancy inspects; it does not delete the manifest.
+`plan_temporal_actions` accepts a plain event and returns action names (`inspect`, `restore`, `prepare`, `branch`, `refresh`). It does not import a scheduler. Recognized types: `agent_waking`, `agent_dormant`, `world_changed`, `context_expiring`, `simulation_created`, `prewarm`, `revalidate`. Dormancy inspects; it does not delete the manifest.
 
 ## Not in this slice
 
-- No recipe. Call the service or the CLI. A later recipe should record an execution through the existing recipe runner.
-- No live vLLM, SGLang, LMCache, Ollama, or provider client.
+- ~~No recipe.~~ The `prepare-context` recipe now registers and prepares a context through the same services, recording a normal recipe execution.
+- No live vLLM, SGLang, Ollama, or provider client beyond the probeable `openai-prefix` and `lmcache` backends.
 - No Explorer page.
 - No agent ACL beyond the World directory. Scope labels do not grant access.

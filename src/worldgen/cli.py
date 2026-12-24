@@ -924,6 +924,19 @@ def registry_refresh(path: str, context_id: str, backend: str | None) -> None:
     click.echo(json.dumps(report, indent=2, sort_keys=True))
 
 
+@registry_group.command("revalidate")
+@click.argument("path")
+@click.option("--backend", default=None, help="Backend to probe. Defaults to each manifest's recorded backend.")
+def registry_revalidate(path: str, backend: str | None) -> None:
+    """Chronos-driven revalidation: probe every manifest for drift and persist changed fields."""
+    try:
+        active = _registry_backend(backend) if backend else None
+        report = _registry.revalidate_world(Path(path), backend=active)
+    except (FileNotFoundError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(json.dumps(report, indent=2, sort_keys=True))
+
+
 @registry_group.command("cache-status")
 @click.argument("path")
 @click.option("--backend", default="metadata-only", show_default=True)

@@ -16,6 +16,7 @@ from .catalog import load_catalog
 from .demo import narrative, run_scenario
 from .engine import compare, expand, focus, locate, reflect, simulate, traverse
 from .session import (
+    bootstrap,
     checkpoint_session,
     complete_session,
     inspect_session,
@@ -395,6 +396,63 @@ def navigate_session_retire(path: str, session_id: str) -> None:
     except (FileNotFoundError, ValueError) as exc:
         _fail(exc)
     click.echo(f"retired {record['id']}")
+
+
+@navigate_group.command("bootstrap")
+@click.argument("path")
+@click.option("--session", "session_id", default=None, help="Resume an existing session instead of starting a new one.")
+@click.option(
+    "--task", default=None, help="Task for a fresh session; located against the World for the anchor package."
+)
+@click.option("--agent", default=None)
+@click.option("--depth", default=1, show_default=True, type=click.IntRange(min=0))
+@click.option("--max-entities", default=None, type=click.IntRange(min=1))
+@click.option("--max-assertions", default=None, type=click.IntRange(min=1))
+@click.option("--json", "as_json", is_flag=True)
+def navigate_bootstrap(
+    path: str,
+    session_id: str | None,
+    task: str | None,
+    agent: str | None,
+    depth: int,
+    max_entities: int | None,
+    max_assertions: int | None,
+    as_json: bool,
+) -> None:
+    """Session-bootstrap document: position, context package, questions, and revalidation signals.
+
+    The consumption surface for agent wake-up: resumes a session (folding its change
+    report) or starts one from --task, then emits a bounded context package, outstanding
+    questions and discoveries, registry staleness/expiry signals, and planned temporal
+    actions. This is what session bootstrap and recall should call.
+    """
+    if not session_id and not task:
+        raise click.ClickException("provide --session or --task")
+    try:
+        report = bootstrap(
+            Path(path),
+            session_id=session_id,
+            task=task,
+            agent=agent,
+            depth=depth,
+            max_entities=max_entities,
+            max_assertions=max_assertions,
+        )
+    except (AddressError, FileNotFoundError, ValueError) as exc:
+        _fail(exc)
+    session = report.get("session") or {}
+    package = report.get("context_package") or {}
+    used = package.get("budget_used") or {}
+    lines = [
+        f"world {report['world_id']} ({report.get('world_name')})",
+        f"session {session.get('id', '(none)')} at {(report.get('anchor') or {}).get('address') or '(no anchor)'}",
+        f"package: {used.get('entities', 0)} entities, {used.get('assertions', 0)} assertions",
+        f"actions: {', '.join(report.get('suggested_actions') or []) or '(none)'}",
+    ]
+    revalidation = report.get("registry_revalidation") or {}
+    if revalidation.get("refreshed"):
+        lines.append(f"revalidated manifests: {', '.join(revalidation['refreshed'])}")
+    _echo(report, as_json, human="\n".join(lines))
 
 
 @navigate_group.command("demo")

@@ -67,11 +67,13 @@ The catalog includes:
 - `reconcile-source` (planned)
 - `resolve-identities` (planned)
 - `discover-relationships` (planned)
-- `reconcile-claims` (planned)
+- `reconcile-claims` (**implemented**) - deterministic conflict and supersession proposals; acceptance is the human-governed step that marks assertions `superseded`
 - `discover-domains` (**implemented**)
 - `discover-constructs` (**implemented**) - evidence-backed `semantic_construct` proposals, deterministic with an optional model
 - `identify-gaps` (planned)
 - `compile-context` (**implemented**) - deterministic Context JSON + Markdown; depends only on `ingest-source`, not on `reconcile-claims`
+- `prepare-context` (**implemented**) - wraps the Context Registry services: registers a context and prepares it against a KV cache backend (metadata-only default; `openai-prefix`/`lmcache` when configured)
+- `navigate-context` (**implemented**) - locate + bounded traverse for a query; emits a context package with a tokenizer-grounded token estimate
 - `evaluate-world` (planned)
 
 See `docs/characterization-and-context.md` for the characterization, template, construct, and context workflows.
@@ -112,7 +114,22 @@ Composition is dependency-ordered and intentionally simple (no workflow engine).
   - contract validation
   - composition helper
   - execution lifecycle recording
-  - implemented runners for `seed-foundation`, `ingest-source`, `discover-domains`, `characterize-world`, `apply-template`, `discover-constructs`, and `compile-context`
+  - implemented runners for `seed-foundation`, `ingest-source`, `discover-domains`, `characterize-world`, `apply-template`, `discover-constructs`, `compile-context`, `reconcile-claims`, `prepare-context`, and `navigate-context`
+- Added `src/worldgen/staging.py` — staged-write strategy for recipe mutation safety:
+  - `StagedWrite` buffers record writes in an overlay until commit
+  - `staged_operation` validates the overlay against the World contract, then commits atomically; any failure (mutation exception or validation errors) rolls back to a byte snapshot of every `*.json` file
+  - recipe executions that fail now leave canonical files untouched (execution records are the only durable trace)
+- Added `src/worldgen/reconcile.py` — `reconcile_claims` groups assertions by (subject, predicate):
+  - exact-object conflicts become `evidence_review` proposals citing all conflicting assertions and evidence
+  - temporal supersessions (expired `valid_until` with a newer valid assertion) become proposals too
+  - accepting a supersession proposal is the human-governed step that marks the older assertion `superseded` with `superseded_by` lineage; conflict proposals carry no canonical side effect on acceptance
+- Added `src/worldgen/tokens.py` — tokenizer resolution (explicit tokenizer → `tiktoken` when installed → calibrated whitespace/punctuation fallback) used by `navigate-context` and the navigation engine's budget fitting; estimates are labeled with their method
+- Added `src/worldgen/kv_backends.py` — real probeable KV cache backends (ADR 0006):
+  - `openai-prefix`: liveness via `GET /v1/models`; cache residency only through an explicit probe hook, otherwise `cached=False` (a live server is not a cache hit)
+  - `lmcache`: stores the block reference LMCache returns and probes it; never stores KV bytes
+  - metadata-only remains the default; `register_backend` accepts named instances (test doubles, caller-provided engines)
+- Added Chronos-driven revalidation (`revalidate_world` + `worldgen registry revalidate`): probes every registered manifest read-only, persists changed live fields, and reports staleness/expiry with planned temporal actions
+- Added `bootstrap` (session.py + `worldgen navigate bootstrap` + MCP `bootstrap` tool): the session-bootstrap consumption surface — resumes a session (folding its change report, including registry staleness and expiry signals) or starts one from a task, emitting position, a bounded context package, outstanding questions, discoveries, and suggested temporal actions
 - Updated world initialization:
   - creates `recipes/definitions` and `recipes/executions`
   - seeds catalog definitions on init
@@ -124,20 +141,21 @@ Composition is dependency-ordered and intentionally simple (no workflow engine).
   - `worldgen recipe compose`
   - `worldgen recipe run`
   - `worldgen recipe history`
+  - `worldgen registry revalidate`
+  - `worldgen navigate bootstrap`
 - Added characterization and context services and CLI (see `docs/characterization-and-context.md`):
   - `worldgen characterize`, `definition show`, `template list|show|apply`, `constructs discover|list|show`, `context compile|show`
-  - `worldgen review accept|reject` with typed acceptance side effects (`world_characterization`, `template_application`, `semantic_construct`)
+  - `worldgen review accept|reject` with typed acceptance side effects (`world_characterization`, `template_application`, `semantic_construct`, `evidence_review`)
   - `ensure_recipe_catalog` promotes recipes that are `planned` on disk once they are implemented in code
 
 ## 8) Architectural conflicts and unresolved decisions
 
-- **Atomicity for multi-file recipe mutations:** current implementation records failures and mutation paths, but does not implement transactional rollback for partially written files. A next step is staged writes with commit/abort semantics.
+- **Atomicity for multi-file recipe mutations:** resolved with staged writes (`src/worldgen/staging.py`). Recipe mutations run through an overlay validated against the World contract before commit; failures roll back to a byte snapshot. Remaining gap: recipes that call external services mid-flight (LiteLLM ingestion) can still leave partial state if the service fails after writes — staged commit happens at the recipe boundary, not per external call.
 - **Execution ordering visibility:** history is persisted per execution record, but not additionally indexed; this is acceptable for filesystem-native scope, but could later use a derived index table.
 - **Model metadata policy:** `ingest-source` can optionally call LiteLLM when `model` is supplied. That output stays at `interpretation_level=interpretation` and is not auto-accepted. `characterize-world` and `discover-constructs` can also take an optional model; their output remains a proposal. `compile-context` never calls a model. Other model-assisted recipes remain planned.
+- **KV cache probe coverage:** `openai-prefix` cannot confirm prefix residency on vanilla vLLM/SGLang deployments without a probe hook; it reports `cached=False` rather than guessing. A deployment-specific probe endpoint (or an engine-side cache-stats API) is the path to true residency reporting.
 
 ## 9) Recommendation for next recipe implementation
 
-Implement **`reconcile-claims`** next. It is still planned and is not a dependency of `compile-context`, which surfaces conflicting assertions side by side instead of resolving them.
-
-It directly builds on already-ingested assertions and evidence, strengthens conflict/supersession lineage, and provides high leverage for both `identify-gaps` and `evaluate-world`. Staged multi-file writes and the World Explorer UI are also deferred.
+`reconcile-claims` is implemented; the next-highest-leverage planned recipe is **`identify-gaps`**, which can consume reconciliation output (unresolved conflicts, superseded claims without successors) and construct coverage to propose evidence targets. `resolve-identities` and `discover-relationships` remain the other near-term candidates; both would benefit from the staged-write infrastructure now in place.
 

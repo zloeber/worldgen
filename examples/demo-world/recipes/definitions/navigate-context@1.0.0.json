@@ -1,0 +1,69 @@
+{
+  "applicable_record_kinds": [
+    "Entity",
+    "Relationship",
+    "Assertion",
+    "Evidence",
+    "Proposal"
+  ],
+  "depends_on": [
+    "ingest-source"
+  ],
+  "deterministic_operations": [
+    "lexical locate against the catalog",
+    "bounded traversal with explicit drop accounting",
+    "context package assembly",
+    "token estimate via the resolved tokenizer (tiktoken or calibrated fallback)"
+  ],
+  "evidence_and_provenance_requirements": [
+    "package carries state_fingerprint and epistemic notes"
+  ],
+  "execution_metadata_requirements": [
+    "execution id",
+    "input snapshot",
+    "token estimate method"
+  ],
+  "human_review_requirements": {
+    "automatic_acceptance": [
+      "deterministic navigation output"
+    ],
+    "requires_human_review": []
+  },
+  "id": "navigate-context",
+  "implementation_status": "implemented",
+  "inputs": {
+    "optional": [
+      "depth",
+      "max_entities",
+      "max_assertions",
+      "limit"
+    ],
+    "required": [
+      "query"
+    ]
+  },
+  "model_assisted_operations": [],
+  "name": "Navigate context",
+  "outputs": [
+    "located address and canonical id",
+    "traversal summary (paths, visited, exclusions)",
+    "context_package document",
+    "token estimate with method and estimated flag"
+  ],
+  "prerequisites": [
+    "world package initialized",
+    "records exist for the query to resolve against"
+  ],
+  "purpose": "Locate a task or question in the World, walk its neighborhood, and emit a bounded context package with tokenizer-grounded token estimates.",
+  "reproducibility": {
+    "deterministic": true,
+    "notes": "Identical world state and query produce identical output. Token estimates depend on the installed tokenizer and are reported with their method."
+  },
+  "side_effects_and_mutations": [
+    "read-only; writes no records"
+  ],
+  "validation_requirements": [
+    "traversal results carry exclusion accounting; nothing is dropped silently"
+  ],
+  "version": "1.0.0"
+}

@@ -92,7 +92,7 @@ init → ingest sources → validate → index → propose → review accept →
 - [World Explorer](world-explorer.md) — local web UI
 - [Agent prompts](examples/agent-prompts.md) — copy-paste prompts for agents operating Worlds
 - [Sources](examples/sources.md) — all source types: ChatGPT exports, markdown repos, infrastructure, and adding new adapters
-- [ADRs](development/adr-0001-world-foundation-decisions.md) — foundation decisions, development scaffold, CI/release, registry, navigation
+- [ADRs](development/adr-0001-world-foundation-decisions.md) — foundation decisions, development scaffold, CI/release, registry, navigation, graph seam, staged writes
 
 ## Development
 

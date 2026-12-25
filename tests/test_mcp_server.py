@@ -29,7 +29,7 @@ def test_server_exposes_navigate_tools(world: Path) -> None:
     server = build_server(WorldSession(world))
     tools = asyncio.run(server.list_tools())
     names = {tool.name for tool in tools}
-    assert names == {"locate", "traverse", "focus", "compare", "reflect", "simulate"}
+    assert names == {"bootstrap", "locate", "traverse", "focus", "compare", "reflect", "simulate"}
 
 
 def test_locate_tool(world: Path) -> None:

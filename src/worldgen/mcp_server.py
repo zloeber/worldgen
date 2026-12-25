@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from .graph import open_graph
-from .navigation import locate, traverse
+from .navigation import bootstrap, locate, traverse
 from .navigation.catalog import load_catalog
 from .navigation.engine import compare, focus, reflect, simulate
 
@@ -77,6 +77,7 @@ def build_server(session: WorldSession):
         depth: int = 1,
         direction: str = "undirected",
         relationship_types: list[str] | None = None,
+        include_co_occurrence: bool = False,
         backend: str = "filesystem",
         participant: str | None = None,
         format: str = "result",
@@ -90,6 +91,7 @@ def build_server(session: WorldSession):
             start,
             depth=depth,
             relationship_types=relationship_types,
+            include_co_occurrence=include_co_occurrence,
             direction=direction,
             catalog=catalog,
             graph=open_graph(session.world_path, catalog, backend=backend),
@@ -98,6 +100,36 @@ def build_server(session: WorldSession):
             max_assertions=max_assertions,
             format=format,
             limit=limit,
+        )
+
+    @server.tool(
+        name="bootstrap",
+        description=(
+            "Session-bootstrap document for agent wake-up: resumes a session (folding its change report) or "
+            "starts one from a task, then returns the session position, a bounded context package, outstanding "
+            "questions and discoveries, registry staleness/expiry signals, and planned temporal actions. "
+            "Provide session_id to resume, or task to start fresh."
+        ),
+        annotations=ToolAnnotations(readOnlyHint=False, openWorldHint=False),
+    )
+    def bootstrap_tool(
+        session_id: str | None = None,
+        task: str | None = None,
+        agent: str | None = None,
+        depth: int = 1,
+        max_entities: int | None = None,
+        max_assertions: int | None = None,
+    ) -> dict[str, Any]:
+        if not session_id and not task:
+            raise ValueError("provide session_id to resume or task to start a fresh session")
+        return bootstrap(
+            session.world_path,
+            session_id=session_id,
+            task=task,
+            agent=agent,
+            depth=depth,
+            max_entities=max_entities,
+            max_assertions=max_assertions,
         )
 
     @server.tool(

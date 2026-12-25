@@ -194,10 +194,44 @@ CAPABILITY_MATRIX: dict[str, dict[str, Any]] = {
 }
 
 
-def get_backend(name: str = "metadata-only") -> KVCacheBackend:
-    if name != MetadataOnlyBackend.name:
-        known = ", ".join(["metadata-only", *CAPABILITY_MATRIX])
-        raise ValueError(
-            f"unknown KV cache backend: {name}. This build can store registry metadata only. Known names: {known}."
-        )
-    return MetadataOnlyBackend()
+def get_backend(name: str | KVCacheBackend = "metadata-only") -> KVCacheBackend:
+    """Resolve a KV cache backend by name.
+
+    ``metadata-only`` (default) never claims a cache. ``openai-prefix`` and
+    ``lmcache`` are real probeable backends (see ``kv_backends.py``); they read
+    their endpoints from ``WORLDGEN_KV_BASE_URL`` / ``WORLDGEN_LMCACHE_URL`` or
+    explicit constructor arguments. A duck-typed backend instance (anything with
+    the ``KVCacheBackend`` surface) passes through unchanged — useful for test
+    doubles and caller-provided engines. ``register_backend`` adds named
+    backends (including test doubles recorded in manifests).
+    """
+    if not isinstance(name, str):
+        required = ("name", "capabilities", "prepare", "inspect", "invalidate", "release")
+        missing = [attr for attr in required if not hasattr(name, attr)]
+        if missing:
+            raise ValueError(f"backend object is missing the KVCacheBackend surface: {missing}")
+        return name  # type: ignore[return-value]
+    if name == MetadataOnlyBackend.name:
+        return MetadataOnlyBackend()
+    if name == "openai-prefix":
+        from .kv_backends import OpenAIPrefixBackend
+
+        return OpenAIPrefixBackend()
+    if name == "lmcache":
+        from .kv_backends import LmcacheBackend
+
+        return LmcacheBackend()
+    if name in _REGISTERED_BACKENDS:
+        return _REGISTERED_BACKENDS[name]
+    known = ", ".join(
+        dict.fromkeys(["metadata-only", "openai-prefix", "lmcache", *CAPABILITY_MATRIX, *_REGISTERED_BACKENDS])
+    )
+    raise ValueError(f"unknown KV cache backend: {name}. Known names: {known}.")
+
+
+_REGISTERED_BACKENDS: dict[str, KVCacheBackend] = {}
+
+
+def register_backend(backend: KVCacheBackend) -> None:
+    """Register a named backend instance (test doubles, caller-provided engines)."""
+    _REGISTERED_BACKENDS[backend.name] = backend

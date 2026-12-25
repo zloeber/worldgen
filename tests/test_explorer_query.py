@@ -395,7 +395,9 @@ def test_list_recipe_catalog_is_read_only_and_complete(tmp_path: Path) -> None:
     assert _snapshot(world) == shutil_before
     by_id = {r["id"]: r for r in rows}
     assert by_id["compile-context"]["implementation_status"] == "implemented"
-    assert by_id["reconcile-claims"]["implementation_status"] == "planned"
+    assert by_id["reconcile-claims"]["implementation_status"] == "implemented"
+    assert by_id["prepare-context"]["implementation_status"] == "implemented"
+    assert by_id["navigate-context"]["implementation_status"] == "implemented"
     assert [r["id"] for r in rows] == sorted(by_id)
 
 

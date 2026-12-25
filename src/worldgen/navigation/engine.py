@@ -214,7 +214,9 @@ def traverse(
                 participant=participant,
             )
             if format == "package":
-                result["context_package"] = _context_package(catalog, resolved, [], [], max_assertions)
+                result["context_package"] = _context_package(
+                    catalog, resolved, [], [], max_assertions, anchor_ids=known
+                )
             return result
     allowed_bases = set(bases) if bases is not None else set(DEFAULT_BASES)
     if include_co_occurrence:
@@ -1473,8 +1475,20 @@ def _context_package(
     kept: list[dict[str, Any]],
     dropped_assertions: list[str],
     max_assertions: int | None,
+    anchor_ids: set[str] | None = None,
 ) -> dict[str, Any]:
     """Generalized ``materialize_context``: a bounded, self-describing slice for agent prompts."""
+    from ..tokens import estimate
+
+    # The anchor entity is always part of the slice, even when the walk kept no paths
+    # (e.g. an entity with no relationships); otherwise the package would be blank.
+    # Under a participant view the anchor counts only if the participant knows it.
+    anchor_canonical = resolved.get("canonical") or {}
+    anchor_id = anchor_canonical.get("id") if anchor_canonical.get("kind") == "Entity" else None
+    if anchor_id and anchor_id not in catalog.of_kind("Entity"):
+        anchor_id = None
+    if anchor_id and anchor_ids is not None and anchor_id not in anchor_ids:
+        anchor_id = None
     entity_ids = sorted(
         {
             ident
@@ -1483,6 +1497,7 @@ def _context_package(
             for ident in (step["from_id"], step["to_id"])
             if ident and ident in catalog.of_kind("Entity")
         }
+        | ({anchor_id} if anchor_id else set())
     )
     entities = [catalog.records[entity_id] for entity_id in entity_ids]
     relationships = [
@@ -1507,6 +1522,20 @@ def _context_package(
     kept_evidence = [record for record in evidence_records if record["id"] in evidence_ids]
     world = catalog.world
     definition = world.get("definition") if isinstance(world.get("definition"), dict) else None
+    token_estimate = estimate(
+        json.dumps(
+            {
+                "world_slice": {
+                    "entities": entities,
+                    "relationships": relationships,
+                    "assertions": assertions,
+                    "evidence": kept_evidence,
+                },
+                "world_definition": definition,
+            },
+            sort_keys=True,
+        )
+    )
     return {
         "record_type": "context_package",
         "anchor": resolved,
@@ -1524,6 +1553,11 @@ def _context_package(
             "evidence": len(kept_evidence),
             "paths": len(kept),
             **({"max_assertions": max_assertions} if max_assertions is not None else {}),
+        },
+        "token_estimate": {
+            "tokens": token_estimate.tokens,
+            "method": token_estimate.method,
+            "estimated": token_estimate.estimated,
         },
         "exclusions": dropped_assertions,
         "state_fingerprint": catalog.fingerprint()[:16],
@@ -1554,12 +1588,14 @@ def _budget_used(kept: list[dict[str, Any]], max_entities: int | None, max_asser
 
 
 def _fit_budget(catalog: Catalog, entity_ids: list[str], token_budget: int) -> tuple[list[str], list[dict[str, Any]]]:
+    from ..tokens import estimate_record
+
     kept = []
     excluded = []
     spent = 0
     ordered = sorted(entity_ids)
     for entity_id in ordered:
-        cost = max(1, len(json.dumps(catalog.records[entity_id], sort_keys=True)) // 4)
+        cost = max(1, estimate_record(catalog.records[entity_id]).tokens)
         if spent + cost > token_budget:
             excluded.append({"ref": entity_id, "reason": f"token budget would exceed {token_budget}"})
             continue

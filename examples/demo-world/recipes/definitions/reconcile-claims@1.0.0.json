@@ -4,11 +4,12 @@
     "Proposal"
   ],
   "depends_on": [
-    "ingest-source",
-    "resolve-identities"
+    "ingest-source"
   ],
   "deterministic_operations": [
-    "exact predicate/object comparison per subject"
+    "exact predicate/object comparison per subject",
+    "temporal supersession detection from valid_from/valid_until",
+    "write evidence_review proposals citing all counterparts and evidence"
   ],
   "evidence_and_provenance_requirements": [
     "all reconciliations include evidence refs"
@@ -19,34 +20,37 @@
   "human_review_requirements": {
     "automatic_acceptance": [],
     "requires_human_review": [
+      "claim supersession proposals",
       "interpretive claim compatibility decisions"
     ]
   },
   "id": "reconcile-claims",
-  "implementation_status": "planned",
+  "implementation_status": "implemented",
   "inputs": {
     "optional": [
-      "subject_scope"
+      "subject_scope",
+      "model"
     ],
     "required": []
   },
   "model_assisted_operations": [
-    "semantic claim compatibility analysis"
+    "optional LiteLLM semantic compatibility analysis for paraphrased claim overlap"
   ],
   "name": "Reconcile claims",
   "outputs": [
-    "conflict/supersession proposals"
+    "evidence_review conflict proposals",
+    "evidence_review supersession proposals"
   ],
   "prerequisites": [
     "assertions exist from ingestion"
   ],
   "purpose": "Identify compatible and conflicting claims, changes over time, and unresolved interpretations.",
   "reproducibility": {
-    "deterministic": false,
-    "notes": "Semantic compatibility decisions can vary by model run."
+    "deterministic": true,
+    "notes": "Deterministic for identical assertion state; optional model analysis is recorded per proposal."
   },
   "side_effects_and_mutations": [
-    "proposal generation; optional status updates"
+    "writes Proposal records only; acceptance is the human-governed step that marks assertions superseded"
   ],
   "validation_requirements": [
     "conflicts are linked to counterpart assertion ids"

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import uuid
 from pathlib import Path
 from typing import Any
@@ -7,14 +8,22 @@ from typing import Any
 from .characterize import propose_characterization  # importing registers the acceptance handler
 from .constructs import propose_constructs  # importing registers the acceptance handler
 from .context import compile_context
+from .context_registry import create_context, prepare_context
+from .contracts import validate_world
 from .ingest import ingest_source
+from .kv_cache import get_backend
 from .models import ModelConfig
 from .proposals import generate_domain_proposals
+from .reconcile import reconcile_claims  # importing registers the acceptance handler
+from .staging import restore_snapshot, snapshot_world
 from .templates import propose_template_application  # importing registers the acceptance handler
 from .utils import read_json, stable_id, utc_now, write_json
 
 RECIPE_CONTRACT_VERSION = "1.0.0"
 EXECUTION_CONTRACT_VERSION = "1.0.0"
+
+# Mirrors the Context Registry scope token grammar (context_registry._TOKEN).
+_SCOPE_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 
 
 def initial_recipe_catalog() -> list[dict[str, Any]]:
@@ -303,26 +312,34 @@ def initial_recipe_catalog() -> list[dict[str, Any]]:
             "version": "1.0.0",
             "name": "Reconcile claims",
             "purpose": "Identify compatible and conflicting claims, changes over time, and unresolved interpretations.",
-            "implementation_status": "planned",
-            "inputs": {"required": [], "optional": ["subject_scope"]},
+            "implementation_status": "implemented",
+            "inputs": {"required": [], "optional": ["subject_scope", "model"]},
             "prerequisites": ["assertions exist from ingestion"],
-            "outputs": ["conflict/supersession proposals"],
+            "outputs": ["evidence_review conflict proposals", "evidence_review supersession proposals"],
             "applicable_record_kinds": ["Assertion", "Proposal"],
-            "deterministic_operations": ["exact predicate/object comparison per subject"],
-            "model_assisted_operations": ["semantic claim compatibility analysis"],
+            "deterministic_operations": [
+                "exact predicate/object comparison per subject",
+                "temporal supersession detection from valid_from/valid_until",
+                "write evidence_review proposals citing all counterparts and evidence",
+            ],
+            "model_assisted_operations": [
+                "optional LiteLLM semantic compatibility analysis for paraphrased claim overlap",
+            ],
             "validation_requirements": ["conflicts are linked to counterpart assertion ids"],
             "evidence_and_provenance_requirements": ["all reconciliations include evidence refs"],
-            "side_effects_and_mutations": ["proposal generation; optional status updates"],
+            "side_effects_and_mutations": [
+                "writes Proposal records only; acceptance is the human-governed step that marks assertions superseded",
+            ],
             "human_review_requirements": {
                 "automatic_acceptance": [],
-                "requires_human_review": ["interpretive claim compatibility decisions"],
+                "requires_human_review": ["claim supersession proposals", "interpretive claim compatibility decisions"],
             },
             "execution_metadata_requirements": ["record comparison strategy and model metadata when used"],
             "reproducibility": {
-                "deterministic": False,
-                "notes": "Semantic compatibility decisions can vary by model run.",
+                "deterministic": True,
+                "notes": "Deterministic for identical assertion state; optional model analysis is recorded per proposal.",
             },
-            "depends_on": ["ingest-source", "resolve-identities"],
+            "depends_on": ["ingest-source"],
         },
         {
             "id": "discover-domains",
@@ -458,6 +475,104 @@ def initial_recipe_catalog() -> list[dict[str, Any]]:
             "reproducibility": {
                 "deterministic": True,
                 "notes": "Identical world state, purpose, entity refs, and limits compile to identical JSON and Markdown.",
+            },
+            "depends_on": ["ingest-source"],
+        },
+        {
+            "id": "prepare-context",
+            "version": "1.0.0",
+            "name": "Prepare context",
+            "purpose": "Register a context in the Context Registry and prepare it (render, fingerprint, probe the KV backend), recording a normal recipe execution.",
+            "implementation_status": "implemented",
+            "inputs": {
+                "required": ["name"],
+                "optional": [
+                    "domain",
+                    "project",
+                    "agent",
+                    "task",
+                    "compiled_context_id",
+                    "entity_ids",
+                    "construct_ids",
+                    "include_world_definition",
+                    "note",
+                    "model",
+                    "tokenizer",
+                    "inference_config",
+                    "kv_backend",
+                ],
+            },
+            "prerequisites": ["world package initialized", "for entity_ids/construct_ids: those records exist"],
+            "outputs": [
+                "Context Registry manifest (context_registry/<id>.json)",
+                "preparation fingerprints and cache report",
+            ],
+            "applicable_record_kinds": ["Context", "Entity", "Proposal", "World"],
+            "deterministic_operations": [
+                "register or reuse a context manifest by name and composition",
+                "render semantic inputs and compute semantic/rendered/cache-compatibility fingerprints",
+                "probe the configured KV backend and record its report",
+            ],
+            "model_assisted_operations": [],
+            "validation_requirements": [
+                "registered context passes registry manifest validation",
+                "composition references existing records",
+            ],
+            "evidence_and_provenance_requirements": [
+                "record source revisions and fingerprints in the manifest",
+                "record the KV backend capabilities and report in the execution outputs",
+            ],
+            "side_effects_and_mutations": [
+                "writes context_registry/<id>.json and context_registry/versions/ snapshots on semantic change",
+                "does not modify canonical records",
+            ],
+            "human_review_requirements": {
+                "automatic_acceptance": ["deterministic registry metadata"],
+                "requires_human_review": [],
+            },
+            "execution_metadata_requirements": ["execution id", "input snapshot", "fingerprints and cache report"],
+            "reproducibility": {
+                "deterministic": True,
+                "notes": "Identical world state, composition, and model/tokenizer fingerprints produce identical manifests.",
+            },
+            "depends_on": ["ingest-source"],
+        },
+        {
+            "id": "navigate-context",
+            "version": "1.0.0",
+            "name": "Navigate context",
+            "purpose": "Locate a task or question in the World, walk its neighborhood, and emit a bounded context package with tokenizer-grounded token estimates.",
+            "implementation_status": "implemented",
+            "inputs": {
+                "required": ["query"],
+                "optional": ["depth", "max_entities", "max_assertions", "limit"],
+            },
+            "prerequisites": ["world package initialized", "records exist for the query to resolve against"],
+            "outputs": [
+                "located address and canonical id",
+                "traversal summary (paths, visited, exclusions)",
+                "context_package document",
+                "token estimate with method and estimated flag",
+            ],
+            "applicable_record_kinds": ["Entity", "Relationship", "Assertion", "Evidence", "Proposal"],
+            "deterministic_operations": [
+                "lexical locate against the catalog",
+                "bounded traversal with explicit drop accounting",
+                "context package assembly",
+                "token estimate via the resolved tokenizer (tiktoken or calibrated fallback)",
+            ],
+            "model_assisted_operations": [],
+            "validation_requirements": ["traversal results carry exclusion accounting; nothing is dropped silently"],
+            "evidence_and_provenance_requirements": ["package carries state_fingerprint and epistemic notes"],
+            "side_effects_and_mutations": ["read-only; writes no records"],
+            "human_review_requirements": {
+                "automatic_acceptance": ["deterministic navigation output"],
+                "requires_human_review": [],
+            },
+            "execution_metadata_requirements": ["execution id", "input snapshot", "token estimate method"],
+            "reproducibility": {
+                "deterministic": True,
+                "notes": "Identical world state and query produce identical output. Token estimates depend on the installed tokenizer and are reported with their method.",
             },
             "depends_on": ["ingest-source"],
         },
@@ -734,6 +849,157 @@ def _run_compile_context(world_path: Path, inputs: dict[str, Any]) -> dict[str, 
     }
 
 
+def _run_prepare_context(world_path: Path, inputs: dict[str, Any]) -> dict[str, Any]:
+    name = inputs["name"]
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("name must be a non-empty string")
+    entity_ids = inputs.get("entity_ids")
+    if entity_ids is not None and (not isinstance(entity_ids, list) or not all(isinstance(i, str) for i in entity_ids)):
+        raise ValueError("entity_ids must be a list of strings")
+    construct_ids = inputs.get("construct_ids")
+    if construct_ids is not None and (
+        not isinstance(construct_ids, list) or not all(isinstance(i, str) for i in construct_ids)
+    ):
+        raise ValueError("construct_ids must be a list of strings")
+    inference_config = inputs.get("inference_config") or {}
+    if not isinstance(inference_config, dict):
+        raise ValueError("inference_config must be an object")
+    backend_name = str(inputs.get("kv_backend") or "metadata-only")
+    backend = get_backend(backend_name)
+    # Registry scope fields are token-like; free-text task phrasing goes in the note.
+    task = inputs.get("task")
+    note = inputs.get("note")
+    scope_task = None
+    if task:
+        cleaned = " ".join(str(task).split())
+        if _SCOPE_TOKEN.fullmatch(cleaned):
+            scope_task = cleaned
+        elif not note:
+            note = cleaned
+    record = create_context(
+        world_path,
+        name=name,
+        domain=inputs.get("domain"),
+        project=inputs.get("project"),
+        agent=inputs.get("agent"),
+        task=scope_task,
+        compiled_context_id=inputs.get("compiled_context_id"),
+        entity_ids=entity_ids,
+        construct_ids=construct_ids,
+        include_world_definition=bool(inputs.get("include_world_definition", True)),
+        note=note,
+    )
+    prepared = prepare_context(
+        world_path,
+        record["id"],
+        model=inputs.get("model"),
+        tokenizer=inputs.get("tokenizer"),
+        inference_config=inference_config,
+        backend=backend,
+    )
+    return {
+        "context_id": prepared["id"],
+        "registry_path": f"context_registry/{prepared['id']}.json",
+        "preparation_status": prepared["preparation_status"],
+        "cache_status": prepared["inference"]["cache_status"],
+        "cache_backend": prepared["inference"]["cache_backend"],
+        "fingerprints": prepared["fingerprints"],
+        "backend_capabilities": backend.capabilities(),
+    }
+
+
+def _run_reconcile_claims(world_path: Path, inputs: dict[str, Any]) -> dict[str, Any]:
+    subject_scope = inputs.get("subject_scope")
+    if subject_scope is not None and (
+        not isinstance(subject_scope, list) or not all(isinstance(i, str) for i in subject_scope)
+    ):
+        raise ValueError("subject_scope must be a list of strings")
+    proposal_ids = reconcile_claims(world_path, subject_scope=subject_scope)
+    conflicts = [pid for pid in proposal_ids if _proposal_approach(world_path, pid) == "exact_object_comparison"]
+    supersessions = [pid for pid in proposal_ids if _proposal_approach(world_path, pid) == "temporal_supersession"]
+    return {
+        "proposal_ids": proposal_ids,
+        "conflict_proposal_ids": conflicts,
+        "supersession_proposal_ids": supersessions,
+        "counts": {"proposals": len(proposal_ids), "conflicts": len(conflicts), "supersessions": len(supersessions)},
+    }
+
+
+def _proposal_approach(world_path: Path, proposal_id: str) -> str | None:
+    path = world_path / "proposals" / f"{proposal_id}.json"
+    if not path.is_file():
+        return None
+    return str(read_json(path).get("approach") or "")
+
+
+def _run_navigate_context(world_path: Path, inputs: dict[str, Any]) -> dict[str, Any]:
+    """Navigation recipe: locate a task, walk its neighborhood, and emit a context package.
+
+    Deterministic: same world state and query produce the same package. Token
+    estimates come from the resolved tokenizer (tiktoken when installed,
+    calibrated fallback otherwise) and are reported with their method.
+    """
+    from .navigation.engine import locate, traverse
+    from .tokens import estimate
+
+    query = inputs.get("query")
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError("query must be a non-empty string")
+    depth = int(inputs.get("depth", 1))
+    max_entities = inputs.get("max_entities")
+    max_assertions = inputs.get("max_assertions")
+    limit = int(inputs.get("limit", 10))
+    found = locate(world_path, query, limit=limit)
+    destination = found.get("destination") or {}
+    canonical = destination.get("canonical") or {}
+    address = destination.get("address")
+    result: dict[str, Any] = {"query": query, "located": canonical.get("id"), "address": address}
+    if address:
+        walked = traverse(
+            world_path,
+            address,
+            depth=depth,
+            max_entities=int(max_entities) if max_entities is not None else None,
+            max_assertions=int(max_assertions) if max_assertions is not None else None,
+            format="package",
+        )
+        # an unresolved address yields an empty traverse result with no package;
+        # surface that instead of an empty dict
+        package = walked.get("context_package")
+        if package is None:
+            result["traverse"] = {
+                "starting_address": walked.get("starting_address"),
+                "paths": 0,
+                "visited": [],
+                "excluded": walked.get("excluded") or [],
+            }
+            result["uncertainty"] = list(walked.get("uncertainty") or []) or [
+                f"address did not resolve: {walked.get('starting_address')}"
+            ]
+        else:
+            result["traverse"] = {
+                "starting_address": walked.get("starting_address"),
+                "paths": len(walked.get("path") or []),
+                "visited": [item.get("id") for item in walked.get("visited") or []],
+                "excluded": walked.get("excluded") or [],
+            }
+            result["context_package"] = package
+            # Token estimate of the rendered package, grounded in the resolved tokenizer.
+            import json as _json
+
+            token_estimate = estimate(_json.dumps(package, sort_keys=True))
+            result["token_estimate"] = {
+                "tokens": token_estimate.tokens,
+                "method": token_estimate.method,
+                "estimated": token_estimate.estimated,
+            }
+    else:
+        result["uncertainty"] = list(found.get("uncertainty") or []) or [
+            f"query did not resolve to an address: {destination.get('resolution_method', 'unresolved')}"
+        ]
+    return result
+
+
 def _run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any]) -> dict[str, Any]:
     if recipe_id == "compile-context":
         return _run_compile_context(world_path, inputs)
@@ -749,6 +1015,12 @@ def _run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any]) -> dic
         return _run_discover_domains(world_path, inputs)
     if recipe_id == "discover-constructs":
         return _run_discover_constructs(world_path, inputs)
+    if recipe_id == "prepare-context":
+        return _run_prepare_context(world_path, inputs)
+    if recipe_id == "reconcile-claims":
+        return _run_reconcile_claims(world_path, inputs)
+    if recipe_id == "navigate-context":
+        return _run_navigate_context(world_path, inputs)
     raise ValueError(f"recipe not implemented: {recipe_id}")
 
 
@@ -761,6 +1033,10 @@ def run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any] | None =
     execution_id = f"recipe-exec-{uuid.uuid4().hex[:12]}"
     started_at = utc_now()
     before_files = _snapshot_files(world_path)
+    # Staged-write safety net: snapshot every JSON file so a failed or
+    # contract-invalid run rolls the World back to its pre-run state. The
+    # execution record itself is written after the rollback decision.
+    snapshot = snapshot_world(world_path)
     lifecycle = [
         {"step": "resolve_recipe_version", "status": "completed", "timestamp": started_at},
         {"step": "inspect_prerequisites_and_state", "status": "completed", "timestamp": utc_now()},
@@ -769,10 +1045,14 @@ def run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any] | None =
     status = "completed"
     outputs: dict[str, Any] = {}
     error_message: str | None = None
+    rolled_back: list[str] = []
     try:
         _validate_required_inputs(definition, inputs)
         lifecycle.append({"step": "execute_operations", "status": "in_progress", "timestamp": utc_now()})
         outputs = _run_recipe(world_path, recipe_id, inputs)
+        validation_errors = validate_world(world_path)
+        if validation_errors:
+            raise ValueError(f"world failed validation after recipe: {validation_errors}")
         lifecycle[-1]["status"] = "completed"
         lifecycle.extend(
             [
@@ -785,6 +1065,7 @@ def run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any] | None =
     except Exception as exc:  # noqa: BLE001
         status = "failed"
         error_message = str(exc)
+        rolled_back = restore_snapshot(world_path, snapshot)
         lifecycle.append(
             {"step": "execute_operations", "status": "failed", "timestamp": utc_now(), "error": error_message}
         )
@@ -813,6 +1094,7 @@ def run_recipe(world_path: Path, recipe_id: str, inputs: dict[str, Any] | None =
         "outputs": outputs,
         "lifecycle": lifecycle,
         "proposed_mutations": changed_files,
+        "rolled_back_files": rolled_back,
         "warnings": [],
         "unresolved_questions": [],
         "failure": error_message,

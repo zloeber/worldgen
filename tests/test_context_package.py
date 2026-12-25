@@ -42,6 +42,43 @@ def test_package_shape_and_contents(world: Path) -> None:
     assert len(package["state_fingerprint"]) == 16
 
 
+def test_package_isolated_anchor_still_carries_anchor_and_assertions(world: Path) -> None:
+    """An anchor with no traversable edges must still yield the anchor entity and its assertions.
+
+    Regression: home-network's linbox5 entity has zero relationships; traverse --format package
+    returned a blank slice because entities were derived solely from kept paths.
+    """
+    from worldgen.utils import write_json
+
+    # e-cert hangs off e-nginx only; make it fully isolated by removing its edge.
+    (world / "relationships" / "r-nginx-cert.json").unlink()
+    write_json(
+        world / "assertions" / "a-isolated.json",
+        {
+            "id": "a-isolated",
+            "kind": "Assertion",
+            "contract_version": "1.0.0",
+            "created_at": "2026-01-01T00:00:00Z",
+            "status": "candidate",
+            "subject_entity_id": "e-cert",
+            "predicate": "is",
+            "object_text": "orphaned test fixture",
+            "evidence_ids": [],
+            "interpretation_level": "source_claim",
+            "source_id": "src-fixture",
+        },
+    )
+    result = traverse(world, "entity/e-cert", depth=2, format="package")
+    package = result["context_package"]
+    slice_ = package["world_slice"]
+    entity_ids = {record["id"] for record in slice_["entities"]}
+    assert "e-cert" in entity_ids, "anchor entity must always be in the package slice"
+    assertion_ids = {record["id"] for record in slice_["assertions"]}
+    assert "a-isolated" in assertion_ids, "assertions about the anchor must be included"
+    assert package["budget_used"]["entities"] >= 1
+    assert package["budget_used"]["assertions"] >= 1
+
+
 def test_package_default_result_format_unchanged(world: Path) -> None:
     result = traverse(world, "entity/e-nas", depth=2)
     assert "context_package" not in result

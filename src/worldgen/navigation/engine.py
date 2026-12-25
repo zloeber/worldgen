@@ -214,7 +214,9 @@ def traverse(
                 participant=participant,
             )
             if format == "package":
-                result["context_package"] = _context_package(catalog, resolved, [], [], max_assertions)
+                result["context_package"] = _context_package(
+                    catalog, resolved, [], [], max_assertions, anchor_ids=known
+                )
             return result
     allowed_bases = set(bases) if bases is not None else set(DEFAULT_BASES)
     if include_co_occurrence:
@@ -1473,10 +1475,20 @@ def _context_package(
     kept: list[dict[str, Any]],
     dropped_assertions: list[str],
     max_assertions: int | None,
+    anchor_ids: set[str] | None = None,
 ) -> dict[str, Any]:
     """Generalized ``materialize_context``: a bounded, self-describing slice for agent prompts."""
     from ..tokens import estimate
 
+    # The anchor entity is always part of the slice, even when the walk kept no paths
+    # (e.g. an entity with no relationships); otherwise the package would be blank.
+    # Under a participant view the anchor counts only if the participant knows it.
+    anchor_canonical = resolved.get("canonical") or {}
+    anchor_id = anchor_canonical.get("id") if anchor_canonical.get("kind") == "Entity" else None
+    if anchor_id and anchor_id not in catalog.of_kind("Entity"):
+        anchor_id = None
+    if anchor_id and anchor_ids is not None and anchor_id not in anchor_ids:
+        anchor_id = None
     entity_ids = sorted(
         {
             ident
@@ -1485,6 +1497,7 @@ def _context_package(
             for ident in (step["from_id"], step["to_id"])
             if ident and ident in catalog.of_kind("Entity")
         }
+        | ({anchor_id} if anchor_id else set())
     )
     entities = [catalog.records[entity_id] for entity_id in entity_ids]
     relationships = [

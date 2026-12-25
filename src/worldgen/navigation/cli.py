@@ -124,6 +124,11 @@ def navigate_locate(path: str, query: str, model: str | None, model_api_base: st
 @click.option("--depth", default=1, show_default=True, type=click.IntRange(min=0))
 @click.option("--relationship-type", "relationship_types", multiple=True)
 @click.option(
+    "--include-co-occurrence",
+    is_flag=True,
+    help="Include co_occurrence-basis relationships (excluded by default).",
+)
+@click.option(
     "--direction", default="undirected", show_default=True, type=click.Choice(["undirected", "outgoing", "incoming"])
 )
 @click.option(
@@ -164,6 +169,7 @@ def navigate_traverse(
     start: str,
     depth: int,
     relationship_types: tuple[str, ...],
+    include_co_occurrence: bool,
     direction: str,
     backend: str,
     participant: str | None,
@@ -181,6 +187,7 @@ def navigate_traverse(
             start,
             depth=depth,
             relationship_types=list(relationship_types) or None,
+            include_co_occurrence=include_co_occurrence,
             direction=direction,
             catalog=catalog,
             graph=open_graph(world, catalog, backend=backend),

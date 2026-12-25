@@ -318,6 +318,29 @@ def test_backup_investigation_scenario(world: Path) -> None:
     assert report["session_id"] in text
 
 
+def test_navigate_traverse_cli_include_co_occurrence(world: Path) -> None:
+    """CLI traverse exposes the co-occurrence opt-in that the engine already supports.
+
+    Regression: home-network's only relationships are co_occurrence basis, so without
+    the flag CLI traversal walked zero paths everywhere.
+    """
+    runner = CliRunner()
+    default = runner.invoke(main, ["navigate", "traverse", str(world), "entity/e-backup", "--depth", "2", "--json"])
+    assert default.exit_code == 0, default.output
+    opted = runner.invoke(
+        main,
+        ["navigate", "traverse", str(world), "entity/e-backup", "--depth", "2", "--include-co-occurrence", "--json"],
+    )
+    assert opted.exit_code == 0, opted.output
+    default_paths = json.loads(default.output)["path"]
+    opted_paths = json.loads(opted.output)["path"]
+    assert len(opted_paths) > len(default_paths), "--include-co-occurrence must walk more paths"
+    co_steps = [
+        step for item in opted_paths for step in item["steps"] if step.get("relationship_id") == "r-backup-proxmox-co"
+    ]
+    assert co_steps, "the fixture's co_occurrence relationship must appear when opted in"
+
+
 def test_navigate_cli_resolve_and_demo(world: Path) -> None:
     runner = CliRunner()
     resolved = runner.invoke(main, ["navigate", "resolve", str(world), "entity/e-nas", "--json"])
